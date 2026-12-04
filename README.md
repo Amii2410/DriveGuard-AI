@@ -39,7 +39,7 @@ DriveGuard AI explores how lightweight computer vision can help identify fatigue
 
 The deployed application runs directly in the browser. No API key, paid AI service or Python installation is required to try it.
 
-## 🌐 Experience DriveGuard AI
+## 🚗 Experience DriveGuard AI
 
 **[🌐 Open the Live Website](https://driveguard-ai-ten.vercel.app)**
 
@@ -80,7 +80,7 @@ flowchart LR
 
 The CNN runs in shadow mode: its predictions do not override the deterministic risk engine. Detection rules are documented in [the configuration](configs/default_config.yaml).
 
-## 🧪 Model & Evaluation
+## 🎯 Model & Evaluation
 
 **DriveEyeNet** was trained on 150,618 RT-BENE eye crops from 12 subjects and evaluated on 64,082 crops from four separate subjects (official Fold 3 validation split).
 
@@ -98,7 +98,7 @@ The temporal engine was also evaluated on 1,366 frames across three YawDD clips.
 
 > These are validation and limited benchmark results, not independent end-to-end safety accuracy. YawDD does not provide ground truth for eye closure or gaze distraction.
 
-## 🛠️ Tech Stack
+## 👨🏻‍💻 Tech Stack
 
 | Layer | Technologies |
 | --- | --- |
@@ -141,7 +141,7 @@ Research datasets and private trained weights are not distributed with this repo
 
 [![Explore DriveGuard AI](https://img.shields.io/badge/EXPLORE-LIVE_WEBSITE-0D9488?style=for-the-badge&logo=vercel&logoColor=white)](https://driveguard-ai-ten.vercel.app)
 
-**[🌐 Live Website](https://driveguard-ai-ten.vercel.app)** · **[⭐ Star on GitHub](https://github.com/Amii2410/DriveGuard-AI)**
+**[🌐 Live Website](https://driveguard-ai-ten.vercel.app)** · **[⭐ GitHub Repository](https://github.com/Amii2410/DriveGuard-AI)**
 
 <sub>Designed and developed as an AI/ML portfolio project.</sub>
 
