@@ -1,96 +1,130 @@
-import React, { useState } from 'react';
-import { Shield, Camera, Cpu, Globe, RotateCcw, Save, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Shield, Camera, Cpu, Globe, RotateCcw, Save, CheckCircle2, Info } from 'lucide-react';
+import {
+  AppRuntimeMode,
+  BrowserDetectorSettings,
+  DEFAULT_BROWSER_SETTINGS,
+} from '../../types';
 
-export const SettingsView: React.FC = () => {
+interface SettingsViewProps {
+  runtimeMode: AppRuntimeMode;
+  settings: BrowserDetectorSettings;
+  onSaveSettings: (next: BrowserDetectorSettings) => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  runtimeMode,
+  settings,
+  onSaveSettings,
+}) => {
   const [savedNotification, setSavedNotification] = useState(false);
 
-  // Settings State initialized with DriveGuard AI defaults
-  const [earThreshold, setEarThreshold] = useState(0.25);
-  const [marThreshold, setMarThreshold] = useState(0.60);
-  const [perclosWarning, setPerclosWarning] = useState(15);
-  const [perclosHighRisk, setPerclosHighRisk] = useState(30);
-  const [pitchThreshold, setPitchThreshold] = useState(25);
-  const [yawThreshold, setYawThreshold] = useState(30);
-  const [microsleepDurationSec, setMicrosleepDurationSec] = useState(0.5);
-  const [cameraDeviceIndex, setCameraDeviceIndex] = useState(0);
-  const [mjpegQuality, setMjpegQuality] = useState(70);
-  const [targetFps, setTargetFps] = useState(30);
-  const [apiUrl, setApiUrl] = useState(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000');
-  const [wsUrl, setWsUrl] = useState(import.meta.env.VITE_WS_BASE_URL || 'ws://127.0.0.1:8000');
-  const [cnnShadowMode, setCnnShadowMode] = useState(true);
+  const [earThreshold, setEarThreshold] = useState(settings.earThreshold);
+  const [marThreshold, setMarThreshold] = useState(settings.marThreshold);
+  const [perclosWarning, setPerclosWarning] = useState(settings.perclosWarningPct);
+  const [perclosHighRisk, setPerclosHighRisk] = useState(settings.perclosHighRiskPct);
+  const [pitchThreshold, setPitchThreshold] = useState(settings.pitchThresholdDeg);
+  const [yawThreshold, setYawThreshold] = useState(settings.yawThresholdDeg);
+  const [sustainedClosureSec, setSustainedClosureSec] = useState(settings.sustainedClosureSec);
+  const [enableCalibration, setEnableCalibration] = useState(settings.enableCalibration);
+
+  useEffect(() => {
+    setEarThreshold(settings.earThreshold);
+    setMarThreshold(settings.marThreshold);
+    setPerclosWarning(settings.perclosWarningPct);
+    setPerclosHighRisk(settings.perclosHighRiskPct);
+    setPitchThreshold(settings.pitchThresholdDeg);
+    setYawThreshold(settings.yawThresholdDeg);
+    setSustainedClosureSec(settings.sustainedClosureSec);
+    setEnableCalibration(settings.enableCalibration);
+  }, [settings]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    onSaveSettings({
+      earThreshold,
+      marThreshold,
+      perclosWarningPct: perclosWarning,
+      perclosHighRiskPct: perclosHighRisk,
+      yawThresholdDeg: yawThreshold,
+      pitchThresholdDeg: pitchThreshold,
+      sustainedClosureSec,
+      enableCalibration,
+    });
     setSavedNotification(true);
     setTimeout(() => setSavedNotification(false), 3000);
   };
 
   const handleResetDefaults = () => {
-    setEarThreshold(0.25);
-    setMarThreshold(0.60);
-    setPerclosWarning(15);
-    setPerclosHighRisk(30);
-    setPitchThreshold(25);
-    setYawThreshold(30);
-    setMicrosleepDurationSec(0.5);
-    setCameraDeviceIndex(0);
-    setMjpegQuality(70);
-    setTargetFps(30);
-    setCnnShadowMode(true);
+    setEarThreshold(DEFAULT_BROWSER_SETTINGS.earThreshold);
+    setMarThreshold(DEFAULT_BROWSER_SETTINGS.marThreshold);
+    setPerclosWarning(DEFAULT_BROWSER_SETTINGS.perclosWarningPct);
+    setPerclosHighRisk(DEFAULT_BROWSER_SETTINGS.perclosHighRiskPct);
+    setPitchThreshold(DEFAULT_BROWSER_SETTINGS.pitchThresholdDeg);
+    setYawThreshold(DEFAULT_BROWSER_SETTINGS.yawThresholdDeg);
+    setSustainedClosureSec(DEFAULT_BROWSER_SETTINGS.sustainedClosureSec);
+    setEnableCalibration(DEFAULT_BROWSER_SETTINGS.enableCalibration);
+    onSaveSettings(DEFAULT_BROWSER_SETTINGS);
+    setSavedNotification(true);
+    setTimeout(() => setSavedNotification(false), 2500);
   };
+
+  const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+  const wsUrl = import.meta.env.VITE_WS_BASE_URL || 'ws://127.0.0.1:8000';
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold text-white tracking-tight">
               System Configuration
             </h1>
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 font-semibold">
-              PRESETS & THRESHOLDS
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-500/15 ring-1 ring-teal-400/35 text-teal-300 font-medium">
+              {runtimeMode === 'browser' ? 'Live Browser AI Controls' : 'Engine Thresholds'}
             </span>
           </div>
           <p className="text-sm text-slate-400 mt-1">
-            Configure temporal risk thresholds, camera ingestion parameters, and network endpoints.
+            Configure TemporalRiskEngine thresholds applied directly in Browser AI mode, plus reference local-backend settings.
           </p>
         </div>
 
         {savedNotification && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-xs font-semibold animate-pulse">
+          <div className="animate-dg-alert flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/40 text-emerald-300 text-xs font-semibold">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>Settings saved successfully</span>
+            <span>Applied to Browser AI</span>
           </div>
         )}
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
-        {/* Safety Engine Thresholds Card */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        {/* Functional Browser AI Safety Engine Thresholds Card */}
+        <div className="p-6 rounded-2xl dg-glass ring-1 ring-white/[0.06] space-y-5">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-cyan-950/60 text-cyan-400 border border-cyan-500/30">
+              <div className="p-2 rounded-xl bg-teal-500/15 text-teal-400">
                 <Shield className="w-4 h-4" />
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-white">
-                  TemporalRiskEngine Safety Thresholds
+                  TemporalRiskEngine Thresholds (Active in Browser AI)
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Calibrated against RT-BENE & YawDD benchmarks. Primary safety arbiter.
+                  Initialized from canonical defaults (`configs/default_config.yaml`). Changes save locally and take effect immediately in Browser AI mode.
                 </p>
               </div>
             </div>
-            <span className="text-[10px] font-mono uppercase px-2 py-1 rounded bg-slate-800 text-slate-300">
-              ISO 26262 ASIL Aligned
+            <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300">
+              Functional
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Eye Aspect Ratio (EAR) Threshold: <span className="font-mono text-cyan-400 font-bold">{earThreshold}</span>
+                Eye Aspect Ratio (EAR) Threshold:{' '}
+                <span className="text-teal-300 font-bold tabular-nums">{earThreshold.toFixed(2)}</span>
               </label>
               <input
                 type="range"
@@ -99,14 +133,15 @@ export const SettingsView: React.FC = () => {
                 step="0.01"
                 value={earThreshold}
                 onChange={(e) => setEarThreshold(parseFloat(e.target.value))}
-                className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                className="w-full accent-teal-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Normal range: 0.25 - 0.35. Below triggers blink / closure.</span>
+              <span className="text-[11px] text-slate-500">Default 0.25. Below threshold counts as eye closure.</span>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Mouth Aspect Ratio (MAR) Yawn Threshold: <span className="font-mono text-amber-400 font-bold">{marThreshold}</span>
+                Mouth Aspect Ratio (MAR) Yawn Threshold:{' '}
+                <span className="text-amber-300 font-bold tabular-nums">{marThreshold.toFixed(2)}</span>
               </label>
               <input
                 type="range"
@@ -115,14 +150,15 @@ export const SettingsView: React.FC = () => {
                 step="0.05"
                 value={marThreshold}
                 onChange={(e) => setMarThreshold(parseFloat(e.target.value))}
-                className="w-full accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                className="w-full accent-amber-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Above 0.60 indicates significant yawn or fatigue expression.</span>
+              <span className="text-[11px] text-slate-500">Default 0.60. Sustained aperture triggers yawning warning.</span>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                PERCLOS Warning Threshold: <span className="font-mono text-amber-400 font-bold">{perclosWarning}%</span>
+                PERCLOS Warning Threshold:{' '}
+                <span className="text-amber-300 font-bold tabular-nums">{perclosWarning}%</span>
               </label>
               <input
                 type="range"
@@ -131,14 +167,15 @@ export const SettingsView: React.FC = () => {
                 step="1"
                 value={perclosWarning}
                 onChange={(e) => setPerclosWarning(parseInt(e.target.value, 10))}
-                className="w-full accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                className="w-full accent-amber-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Percentage of eye closure over 10s sliding window (Warning).</span>
+              <span className="text-[11px] text-slate-500">10s sliding window percentage triggering WARNING (default 15%).</span>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                PERCLOS High-Risk Threshold: <span className="font-mono text-rose-400 font-bold">{perclosHighRisk}%</span>
+                PERCLOS High-Risk Threshold:{' '}
+                <span className="text-rose-400 font-bold tabular-nums">{perclosHighRisk}%</span>
               </label>
               <input
                 type="range"
@@ -147,14 +184,15 @@ export const SettingsView: React.FC = () => {
                 step="1"
                 value={perclosHighRisk}
                 onChange={(e) => setPerclosHighRisk(parseInt(e.target.value, 10))}
-                className="w-full accent-rose-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                className="w-full accent-rose-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Immediate HIGH_RISK alarm trigger when PERCLOS exceeds threshold.</span>
+              <span className="text-[11px] text-slate-500">10s sliding window percentage triggering HIGH_RISK (default 30%).</span>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Head Pose Yaw Limit (Left/Right): <span className="font-mono text-cyan-400 font-bold">±{yawThreshold}°</span>
+                Head Pose Yaw Limit (Left/Right):{' '}
+                <span className="text-cyan-300 font-bold tabular-nums">±{yawThreshold}°</span>
               </label>
               <input
                 type="range"
@@ -163,14 +201,15 @@ export const SettingsView: React.FC = () => {
                 step="1"
                 value={yawThreshold}
                 onChange={(e) => setYawThreshold(parseInt(e.target.value, 10))}
-                className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                className="w-full accent-cyan-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Deviation beyond ±30° triggers lateral distraction alert.</span>
+              <span className="text-[11px] text-slate-500">Default ±30° lateral distraction threshold.</span>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Head Pose Pitch Limit (Down): <span className="font-mono text-cyan-400 font-bold">-{pitchThreshold}°</span>
+                Head Pose Pitch Limit:{' '}
+                <span className="text-cyan-300 font-bold tabular-nums">±{pitchThreshold}°</span>
               </label>
               <input
                 type="range"
@@ -179,206 +218,109 @@ export const SettingsView: React.FC = () => {
                 step="1"
                 value={pitchThreshold}
                 onChange={(e) => setPitchThreshold(parseInt(e.target.value, 10))}
-                className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                className="w-full accent-cyan-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Pitch downward &gt;25° indicates head nod or smartphone use.</span>
+              <span className="text-[11px] text-slate-500">Default ±25° downward/upward pitch limit.</span>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Microsleep Alarm Trigger: <span className="font-mono text-rose-400 font-bold">{microsleepDurationSec}s</span>
+                Sustained Closure Alert:{' '}
+                <span className="text-rose-400 font-bold tabular-nums">{sustainedClosureSec.toFixed(1)}s</span>
               </label>
               <input
                 type="range"
                 min="0.3"
-                max="3.0"
+                max="2.5"
                 step="0.1"
-                value={microsleepDurationSec}
-                onChange={(e) => setMicrosleepDurationSec(parseFloat(e.target.value))}
-                className="w-full accent-rose-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                value={sustainedClosureSec}
+                onChange={(e) => setSustainedClosureSec(parseFloat(e.target.value))}
+                className="w-full accent-rose-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] text-slate-500">Continuous closure duration before triggering high-risk alert.</span>
+              <span className="text-[11px] text-slate-500">Default 0.5s continuous closure before HIGH_RISK alert.</span>
             </div>
-          </div>
-        </div>
 
-        {/* Video & Ingestion Settings */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-indigo-950/60 text-indigo-400 border border-indigo-500/30">
-                <Camera className="w-4 h-4" />
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#070b15]/85 ring-1 ring-white/[0.06]">
+              <div className="pr-3">
+                <span className="text-xs font-semibold text-white block">3s Neutral Posture Calibration</span>
+                <span className="text-[11px] text-slate-400">
+                  Calibrate forward-facing head pose offset at session start
+                </span>
               </div>
-              <div>
-                <h3 className="text-sm font-semibold text-white">
-                  Camera Ingestion & MJPEG Stream
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Frame rate, compression quality, and local device binding.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Device Index
-              </label>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                value={cameraDeviceIndex}
-                onChange={(e) => setCameraDeviceIndex(parseInt(e.target.value, 10) || 0)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
-              />
-              <span className="text-[11px] text-slate-500">0 = Primary system webcam.</span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                MJPEG Quality: <span className="font-mono text-indigo-400 font-bold">{mjpegQuality}%</span>
-              </label>
-              <input
-                type="range"
-                min="30"
-                max="95"
-                step="5"
-                value={mjpegQuality}
-                onChange={(e) => setMjpegQuality(parseInt(e.target.value, 10))}
-                className="w-full accent-indigo-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer mt-3"
-              />
-              <span className="text-[11px] text-slate-500">Higher = sharper feed, higher network bandwidth.</span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Target Pipeline FPS
-              </label>
-              <select
-                value={targetFps}
-                onChange={(e) => setTargetFps(parseInt(e.target.value, 10))}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
+              <button
+                type="button"
+                onClick={() => setEnableCalibration((v) => !v)}
+                className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
+                  enableCalibration ? 'bg-teal-500 justify-end' : 'bg-slate-700 justify-start'
+                }`}
               >
-                <option value={15}>15 FPS (Power saving)</option>
-                <option value={24}>24 FPS (Balanced)</option>
-                <option value={30}>30 FPS (Standard automotive)</option>
-              </select>
-              <span className="text-[11px] text-slate-500">Synchronized via SessionRunner.</span>
+                <span className="bg-white w-4 h-4 rounded-full shadow" />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* AI Shadow Mode & Architecture */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        {/* Local Python Engine Read-Only Notice */}
+        <div className="p-6 rounded-2xl dg-glass ring-1 ring-white/[0.06] space-y-4">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-500/30">
+              <div className="p-2 rounded-xl bg-violet-500/15 text-violet-300">
                 <Cpu className="w-4 h-4" />
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-white">
-                  DriveEyeNet Neural Network Mode
+                  Local Python Engine & Shadow CNN Parameters
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Custom CNN trained on RT-BENE (214,700 binary eye crops).
+                  Governed server-side via `configs/default_config.yaml` and build environment variables when using Local Python mode.
                 </p>
               </div>
             </div>
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 font-semibold">
-              SHADOW ONLY
+            <span className="px-2.5 py-1 rounded-full text-[11px] bg-slate-800 text-slate-300 font-medium">
+              Server / YAML Controlled
             </span>
           </div>
 
-          <div className="flex items-start justify-between p-4 rounded-xl bg-slate-950 border border-slate-800/80">
-            <div className="space-y-1 pr-4">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-white">Enable Shadow Mode Validation</span>
-                <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-1.5 py-0.5 rounded border border-cyan-500/30">
-                  SAFETY CRITICAL
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                DriveEyeNet runs parallel inference concurrently without overriding TemporalRiskEngine decisions. Logs all agreements and disagreements for auditability.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCnnShadowMode(!cnnShadowMode)}
-              className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 ${
-                cnnShadowMode ? 'bg-cyan-600 justify-end' : 'bg-slate-800 justify-start'
-              }`}
-            >
-              <div className="bg-white w-4 h-4 rounded-full shadow-md" />
-            </button>
-          </div>
-        </div>
-
-        {/* Backend Endpoints */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-amber-950/60 text-amber-400 border border-amber-500/30">
-                <Globe className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-white">
-                  FastAPI Backend Gateway
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Configured via environment variables (.env) or runtime overrides.
-                </p>
-              </div>
-            </div>
+          <div className="p-3.5 rounded-xl bg-[#070b15]/85 ring-1 ring-white/[0.05] flex items-start gap-2.5 text-xs text-slate-400">
+            <Info className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
+            <span>
+              DriveEyeNet Shadow CNN (`best_model.pt`), OpenCV DirectShow Device 0 capture, and SQLite persistence run exclusively in the Local Python Engine. Public Browser AI omits RT-BENE CC BY-NC-SA 4.0 weights and uses browser `getUserMedia` + IndexedDB.
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                REST API Base URL
-              </label>
-              <input
-                type="text"
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
-              />
-              <span className="text-[11px] text-slate-500">Default: http://127.0.0.1:8000</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="p-3 rounded-xl bg-[#070b15]/85 ring-1 ring-white/[0.05]">
+              <span className="text-slate-400 flex items-center gap-1.5 mb-1">
+                <Globe className="w-3.5 h-3.5 text-cyan-400" /> Local Python REST Gateway
+              </span>
+              <span className="text-slate-200 font-mono">{apiUrl}</span>
             </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                WebSocket Telemetry Gateway
-              </label>
-              <input
-                type="text"
-                value={wsUrl}
-                onChange={(e) => setWsUrl(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
-              />
-              <span className="text-[11px] text-slate-500">Default: ws://127.0.0.1:8000</span>
+            <div className="p-3 rounded-xl bg-[#070b15]/85 ring-1 ring-white/[0.05]">
+              <span className="text-slate-400 flex items-center gap-1.5 mb-1">
+                <Camera className="w-3.5 h-3.5 text-teal-400" /> Local WebSocket Endpoint
+              </span>
+              <span className="text-slate-200 font-mono">{wsUrl}</span>
             </div>
           </div>
         </div>
 
         {/* Form Action Buttons */}
-        <div className="flex items-center justify-between pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-xs font-medium text-slate-300 border border-slate-700 transition"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-xs font-medium text-slate-200 ring-1 ring-white/[0.08] dg-btn-press dg-focus cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Reset to Calibrated Defaults</span>
+            <span>Reset to Canonical Defaults</span>
           </button>
 
           <button
             type="submit"
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-[0_0_20px_rgba(6,182,212,0.3)] transition cursor-pointer"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 hover:from-teal-300 hover:to-cyan-300 text-slate-950 text-xs font-semibold shadow-lg shadow-teal-500/20 dg-btn-press dg-focus cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>Apply Configuration</span>
+            <span>Apply Browser AI Settings</span>
           </button>
         </div>
       </form>

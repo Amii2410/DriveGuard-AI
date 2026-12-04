@@ -7,68 +7,8 @@ import {
   TelemetryPoint,
 } from '../types';
 import { apiService } from '../services/api';
+import { alertAudio } from '../utils/alertAudio';
 
-class AlertAudio {
-  private ctx: AudioContext | null = null;
-
-  private initCtx() {
-    if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-      }
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-  }
-
-  playWarningChime() {
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, this.ctx.currentTime);
-      gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.35);
-    } catch {
-      // Autoplay blocked or AudioContext unavailable
-    }
-  }
-
-  playHighRiskAlarm() {
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      const now = this.ctx.currentTime;
-      [0, 0.18].forEach((offset) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(880, now + offset);
-        gain.gain.setValueAtTime(0.18, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.12);
-      });
-    } catch {
-      // Autoplay blocked or AudioContext unavailable
-    }
-  }
-}
-
-const alertAudio = new AlertAudio();
 const HISTORY_MAX_POINTS = 480;
 const GRAPH_SAMPLE_MIN_DT_SEC = 0.2; // 5 Hz time-series resolution (~96s window) for smooth low-CPU charts
 const UI_UPDATE_MIN_INTERVAL_MS = 50; // ~20 Hz React render cap to keep MJPEG decoding smooth

@@ -221,4 +221,28 @@ export interface AnalyticsSummaryData {
   recent_sessions: SessionTrendPoint[];
 }
 
+export type AppRuntimeMode = 'browser' | 'local_backend' | 'recorded_demo';
+
+export interface BrowserDetectorSettings {
+  earThreshold: number;
+  marThreshold: number;
+  perclosWarningPct: number;
+  perclosHighRiskPct: number;
+  yawThresholdDeg: number;
+  pitchThresholdDeg: number;
+  sustainedClosureSec: number;
+  enableCalibration: boolean;
+}
+
+export const DEFAULT_BROWSER_SETTINGS: BrowserDetectorSettings = {
+  earThreshold: 0.25,
+  marThreshold: 0.6,
+  perclosWarningPct: 15,
+  perclosHighRiskPct: 30,
+  yawThresholdDeg: 30,
+  pitchThresholdDeg: 25,
+  sustainedClosureSec: 0.5,
+  enableCalibration: true,
+};
+
 export type NavTab = 'dashboard' | 'live' | 'analytics' | 'settings';

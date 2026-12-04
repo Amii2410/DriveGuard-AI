@@ -8,53 +8,95 @@ import {
   EyeOff,
   AlertTriangle,
   RefreshCw,
+  Archive,
+  Cpu,
 } from 'lucide-react';
-import { SessionStatus } from '../../types';
+import { AppRuntimeMode, SessionStatus } from '../../types';
 import { apiService } from '../../services/api';
 import { INGESTION_SOURCES } from '../../utils/riskLabels';
 import { DriveGuardLogo } from './Logo';
 
 interface CameraViewportProps {
+  runtimeMode: AppRuntimeMode;
   session: SessionStatus | null;
   selectedSource: string | number;
   onSelectSource: (source: string | number) => void;
   onStartSession: (sourceOverride?: string | number) => void;
   onStopSession: () => void;
+  onSwitchToDemo?: () => void;
   isCalibrating: boolean;
   faceLost: boolean;
   isTelemetryFresh: boolean;
   fpsDisplay: string;
   compact?: boolean;
+  // Browser AI mode props
+  browserStream?: MediaStream | null;
+  browserVideoRef?: React.RefObject<HTMLVideoElement>;
+  browserCanvasRef?: React.RefObject<HTMLCanvasElement>;
+  browserOverlay?: boolean;
+  onToggleBrowserOverlay?: () => void;
+  browserModelLoading?: boolean;
+  browserDelegate?: 'GPU' | 'CPU' | null;
 }
 
 const CameraViewportInner: React.FC<CameraViewportProps> = ({
+  runtimeMode,
   session,
   selectedSource,
   onSelectSource,
   onStartSession,
   onStopSession,
+  onSwitchToDemo,
   isCalibrating,
   faceLost,
   isTelemetryFresh,
   fpsDisplay,
   compact = false,
+  browserStream,
+  browserVideoRef,
+  browserCanvasRef,
+  browserOverlay = true,
+  onToggleBrowserOverlay,
+  browserModelLoading = false,
+  browserDelegate = null,
 }) => {
   const [quality, setQuality] = useState<number>(75);
-  const [showOverlay, setShowOverlay] = useState<boolean>(true);
+  const [localOverlay, setLocalOverlay] = useState<boolean>(true);
   const [streamLoaded, setStreamLoaded] = useState<boolean>(false);
   const [streamError, setStreamError] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  const isBrowserMode = runtimeMode === 'browser';
+  const isDemoMode = runtimeMode === 'recorded_demo';
   const isActive = session?.is_active ?? false;
   const sessionId = session?.session_id ?? null;
   const isErrorStatus = session?.status === 'ERROR';
+  const showOverlay = isBrowserMode ? browserOverlay : localOverlay;
 
   useEffect(() => {
     setStreamLoaded(false);
     setStreamError(false);
-  }, [sessionId, isActive, showOverlay]);
+  }, [sessionId, isActive, localOverlay, runtimeMode]);
+
+  // Bind active MediaStream cleanly across Dashboard <-> LiveMonitoring mounts
+  useEffect(() => {
+    if (!isBrowserMode || !isActive || !browserStream || !browserVideoRef?.current) return;
+    const videoEl = browserVideoRef.current;
+    if (videoEl.srcObject !== browserStream) {
+      videoEl.srcObject = browserStream;
+    }
+    videoEl
+      .play()
+      .then(() => {
+        setStreamLoaded(true);
+        setStreamError(false);
+      })
+      .catch(() => {
+        setStreamLoaded(true);
+      });
+  }, [isBrowserMode, isActive, browserStream, browserVideoRef]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -76,18 +118,35 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
     }
   };
 
-  const streamUrl =
-    sessionId && isActive
-      ? apiService.getLiveStreamUrl(sessionId, quality, showOverlay)
+  const handleToggleOverlay = () => {
+    if (isBrowserMode && onToggleBrowserOverlay) {
+      onToggleBrowserOverlay();
+    } else {
+      setLocalOverlay((v) => !v);
+    }
+  };
+
+  const mjpegUrl =
+    !isBrowserMode && !isDemoMode && sessionId && isActive
+      ? apiService.getLiveStreamUrl(sessionId, quality, localOverlay)
       : null;
 
-  const activeIsWebcam = isActive ? Boolean(session?.is_webcam) : selectedSource === 0;
-  const activeSourceLabel = isActive
+  const activeIsWebcam = isBrowserMode
+    ? true
+    : isActive
+    ? Boolean(session?.is_webcam)
+    : selectedSource === 0;
+
+  const activeSourceLabel = isDemoMode
+    ? 'Recorded YawDD Evaluation Archive (Static)'
+    : isBrowserMode
+    ? `On-Device Webcam · MediaPipe FaceLandmarker${browserDelegate ? ` (${browserDelegate})` : ''}`
+    : isActive
     ? session?.is_webcam
-      ? 'Live Webcam (Device 0)'
+      ? 'Local Python Webcam (Device 0)'
       : session?.source?.split('/').pop() || 'Recorded Video'
     : selectedSource === 0
-    ? 'Live Webcam (Device 0)'
+    ? 'Local Python Webcam (Device 0)'
     : INGESTION_SOURCES.find((s) => s.id === selectedSource)?.label || String(selectedSource);
 
   return (
@@ -100,19 +159,29 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
         <div className="flex items-center gap-3">
           <div
             className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors ${
-              activeIsWebcam
+              isDemoMode
+                ? 'bg-violet-500/15 text-violet-300'
+                : activeIsWebcam
                 ? 'bg-teal-500/15 text-teal-400'
                 : 'bg-cyan-500/15 text-cyan-400'
             }`}
           >
-            {activeIsWebcam ? <Camera className="w-4 h-4" /> : <Film className="w-4 h-4" />}
+            {isDemoMode ? (
+              <Archive className="w-4 h-4" />
+            ) : activeIsWebcam ? (
+              <Camera className="w-4 h-4" />
+            ) : (
+              <Film className="w-4 h-4" />
+            )}
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-white">Driver Vision Feed</h2>
               <span
                 className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full transition-colors ${
-                  isActive
+                  isDemoMode
+                    ? 'bg-violet-500/15 text-violet-300'
+                    : isActive
                     ? 'bg-emerald-500/15 text-emerald-300'
                     : isErrorStatus
                     ? 'bg-rose-500/15 text-rose-300'
@@ -121,14 +190,24 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isActive
+                    isDemoMode
+                      ? 'bg-violet-400'
+                      : isActive
                       ? 'bg-emerald-400 animate-pulse'
                       : isErrorStatus
                       ? 'bg-rose-400'
                       : 'bg-slate-500'
                   }`}
                 />
-                {isActive ? 'Live' : isErrorStatus ? 'Camera Error' : 'Standby'}
+                {isDemoMode
+                  ? 'Archive'
+                  : isActive
+                  ? isBrowserMode
+                    ? 'On-Device Live'
+                    : 'Live'
+                  : isErrorStatus
+                  ? 'Camera Error'
+                  : 'Standby'}
               </span>
             </div>
             <p className="text-xs text-slate-400 truncate max-w-[260px] sm:max-w-md">
@@ -139,19 +218,21 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
 
         {/* Viewport Quick Controls */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowOverlay((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium dg-btn-press dg-focus cursor-pointer ${
-              showOverlay
-                ? 'bg-teal-500/15 text-teal-300 hover:bg-teal-500/25 ring-1 ring-teal-500/30'
-                : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 ring-1 ring-white/[0.06]'
-            }`}
-            title="Toggle facial landmark & risk edge overlays"
-          >
-            {showOverlay ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{showOverlay ? 'Landmarks On' : 'Landmarks Off'}</span>
-          </button>
+          {!isDemoMode && (
+            <button
+              type="button"
+              onClick={handleToggleOverlay}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium dg-btn-press dg-focus cursor-pointer ${
+                showOverlay
+                  ? 'bg-teal-500/15 text-teal-300 hover:bg-teal-500/25 ring-1 ring-teal-500/30'
+                  : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 ring-1 ring-white/[0.06]'
+              }`}
+              title="Toggle facial landmark & risk edge overlays"
+            >
+              {showOverlay ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{showOverlay ? 'Landmarks On' : 'Landmarks Off'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -165,7 +246,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
         </div>
       </div>
 
-      {/* Main Camera Stage (zero animation delay on actual camera frames) */}
+      {/* Main Camera Stage */}
       <div
         className={`relative w-full bg-[#04070f] flex items-center justify-center overflow-hidden ${
           isFullscreen
@@ -175,11 +256,82 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
             : 'aspect-video max-h-[440px]'
         }`}
       >
-        {isActive && streamUrl ? (
+        {isDemoMode ? (
+          <div className="relative z-10 flex flex-col items-center justify-center text-center p-6 max-w-lg mx-auto space-y-3">
+            <div className="h-14 w-14 rounded-2xl bg-violet-500/15 ring-1 ring-violet-400/35 flex items-center justify-center text-violet-300">
+              <Archive className="w-7 h-7" />
+            </div>
+            <h3 className="text-base sm:text-lg font-semibold text-white">
+              Recorded Evaluation Archive Mode
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+              Live webcam streaming is inactive in Recorded Evaluation mode. Switch to{' '}
+              <strong className="text-teal-300">Browser AI</strong> in the sidebar to run real-time MediaPipe Face Landmarker detection on your webcam, or open <strong className="text-white">Analytics</strong> to inspect archived YawDD metrics.
+            </p>
+          </div>
+        ) : isBrowserMode && isActive ? (
+          <>
+            <video
+              ref={browserVideoRef}
+              playsInline
+              muted
+              autoPlay
+              onLoadedData={() => setStreamLoaded(true)}
+              className="w-full h-full object-contain -scale-x-100"
+            />
+            <canvas
+              ref={browserCanvasRef}
+              className="pointer-events-none absolute inset-0 w-full h-full object-contain -scale-x-100"
+            />
+
+            {(!streamLoaded || browserModelLoading) && !streamError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#050914]/95 text-center p-6 overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="animate-dg-scan pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-transparent via-teal-400/20 to-transparent border-b border-teal-400/40"
+                />
+                <div className="relative z-10 flex flex-col items-center">
+                  <div className="w-11 h-11 rounded-2xl bg-teal-500/15 ring-1 ring-teal-400/40 flex items-center justify-center mb-3">
+                    <div className="w-5 h-5 border-2 border-teal-400 border-t-transparent rounded-full animate-spin" />
+                  </div>
+                  <p className="text-sm font-semibold text-white">
+                    Loading Browser AI Face Landmarker...
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Initializing MediaPipe WASM & webcam stream locally on your device
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {streamLoaded && (
+              <div className="absolute inset-0 pointer-events-none p-3.5 flex flex-col justify-between">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isCalibrating && (
+                      <span className="animate-dg-alert px-3 py-1 rounded-full bg-teal-950/90 backdrop-blur-md text-teal-200 text-xs font-medium ring-1 ring-teal-400/45 shadow-lg">
+                        Calibrating neutral posture (3s) · Look forward
+                      </span>
+                    )}
+                    {isTelemetryFresh && faceLost && (
+                      <span className="animate-dg-alert px-3 py-1 rounded-full bg-amber-950/90 backdrop-blur-md text-amber-200 text-xs font-medium ring-1 ring-amber-400/50 animate-pulse shadow-lg">
+                        Driver face not detected
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-md text-xs font-semibold tabular-nums text-slate-200 ring-1 ring-white/10">
+                    {fpsDisplay} FPS
+                  </span>
+                </div>
+              </div>
+            )}
+          </>
+        ) : !isBrowserMode && isActive && mjpegUrl ? (
           <>
             <img
-              key={streamUrl}
-              src={streamUrl}
+              key={mjpegUrl}
+              src={mjpegUrl}
               alt="Live Driver Camera Feed"
               className={`w-full h-full object-contain transition-opacity duration-200 ${
                 streamLoaded && !streamError ? 'opacity-100' : 'opacity-0'
@@ -193,7 +345,6 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               }}
             />
 
-            {/* Camera Initialization Scanning Animation */}
             {!streamLoaded && !streamError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#050914]/95 text-center p-6 overflow-hidden">
                 <div
@@ -214,7 +365,6 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               </div>
             )}
 
-            {/* Stream Error / Unavailable Webcam Fallback */}
             {streamError && (
               <div className="animate-dg-enter absolute inset-0 flex flex-col items-center justify-center bg-[#060a14]/95 text-center p-6 space-y-3">
                 <div className="p-3 rounded-2xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30">
@@ -260,7 +410,6 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               </div>
             )}
 
-            {/* Floating Live HUD Badges */}
             {streamLoaded && !streamError && (
               <div className="absolute inset-0 pointer-events-none p-3.5 flex flex-col justify-between">
                 <div className="flex items-start justify-between gap-2">
@@ -313,80 +462,138 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               <h3 className="text-base sm:text-lg font-semibold text-white">
                 {isErrorStatus
                   ? 'Camera Initialization Failed'
-                  : 'Cockpit Vision Ready'}
+                  : isBrowserMode
+                  ? 'Browser AI Vision Ready'
+                  : 'Local Edge Vision Ready'}
               </h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
                 {isErrorStatus
-                  ? session?.error_message || 'The selected source could not be opened. Try another source below.'
-                  : 'Choose your video feed below, then use Start Monitoring in the top bar to stream AI vision & telemetry.'}
+                  ? session?.error_message ||
+                    'Could not open webcam. Check browser camera permissions or switch to Recorded Evaluation.'
+                  : isBrowserMode
+                  ? 'All frames are processed strictly inside your browser via MediaPipe Face Landmarker WASM (zero uploads). Click Start Monitoring above and allow camera access.'
+                  : 'Select your live webcam or recorded YawDD clip, then click Start Monitoring above to stream telemetry.'}
               </p>
             </div>
 
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-              {INGESTION_SOURCES.map((src) => {
-                const selected = selectedSource === src.id;
-                return (
-                  <button
-                    key={String(src.id)}
-                    type="button"
-                    onClick={() => onSelectSource(src.id)}
-                    className={`p-3 rounded-xl text-left dg-btn-press dg-focus cursor-pointer transition-all duration-150 ${
-                      selected
-                        ? 'bg-gradient-to-br from-teal-500/18 via-cyan-500/10 to-violet-500/10 ring-1 ring-teal-400/60 text-white shadow-[0_8px_24px_rgba(20,184,166,0.16)]'
-                        : 'bg-[#090f1c]/90 ring-1 ring-white/[0.06] text-slate-300 hover:bg-[#10182b] hover:ring-white/[0.14]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold flex items-center gap-1.5">
-                        {src.isWebcam ? (
-                          <Camera className="w-3.5 h-3.5 text-teal-400" />
-                        ) : (
-                          <Film className="w-3.5 h-3.5 text-cyan-400" />
-                        )}
-                        {src.label}
-                      </span>
-                      <span
-                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-                          src.isWebcam
-                            ? 'bg-teal-500/15 text-teal-300'
-                            : 'bg-cyan-500/15 text-cyan-300'
-                        }`}
-                      >
-                        {src.isWebcam ? 'Webcam' : 'Video'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                      {src.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+            {isErrorStatus && isBrowserMode && onSwitchToDemo && (
+              <button
+                type="button"
+                onClick={onSwitchToDemo}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 ring-1 ring-violet-400/40 text-xs font-medium dg-focus cursor-pointer"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>View Recorded Evaluation Archive Instead</span>
+              </button>
+            )}
+
+            {isBrowserMode && !isErrorStatus && (
+              <div className="grid grid-cols-3 gap-2.5 w-full text-left text-[11px]">
+                <div className="p-3 rounded-xl bg-[#090f1c]/90 ring-1 ring-white/[0.06]">
+                  <span className="text-teal-300 font-semibold block">On-Device WASM</span>
+                  <span className="text-slate-400 mt-0.5 block">Zero video frames leave your browser</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#090f1c]/90 ring-1 ring-white/[0.06]">
+                  <span className="text-cyan-300 font-semibold block">Full Metric Parity</span>
+                  <span className="text-slate-400 mt-0.5 block">EAR, MAR, 10s PERCLOS & 3D Pose</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#090f1c]/90 ring-1 ring-white/[0.06]">
+                  <span className="text-violet-300 font-semibold block">IndexedDB History</span>
+                  <span className="text-slate-400 mt-0.5 block">Private local session analytics</span>
+                </div>
+              </div>
+            )}
+
+            {!isBrowserMode && (
+              <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                {INGESTION_SOURCES.map((src) => {
+                  const selected = selectedSource === src.id;
+                  return (
+                    <button
+                      key={String(src.id)}
+                      type="button"
+                      onClick={() => onSelectSource(src.id)}
+                      className={`p-3 rounded-xl text-left dg-btn-press dg-focus cursor-pointer transition-all duration-150 ${
+                        selected
+                          ? 'bg-gradient-to-br from-teal-500/18 via-cyan-500/10 to-violet-500/10 ring-1 ring-teal-400/60 text-white shadow-[0_8px_24px_rgba(20,184,166,0.16)]'
+                          : 'bg-[#090f1c]/90 ring-1 ring-white/[0.06] text-slate-300 hover:bg-[#10182b] hover:ring-white/[0.14]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold flex items-center gap-1.5">
+                          {src.isWebcam ? (
+                            <Camera className="w-3.5 h-3.5 text-teal-400" />
+                          ) : (
+                            <Film className="w-3.5 h-3.5 text-cyan-400" />
+                          )}
+                          {src.label}
+                        </span>
+                        <span
+                          className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                            src.isWebcam
+                              ? 'bg-teal-500/15 text-teal-300'
+                              : 'bg-cyan-500/15 text-cyan-300'
+                          }`}
+                        >
+                          {src.isWebcam ? 'Webcam' : 'Video'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                        {src.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {/* Viewport Footer Controls */}
       <div className="px-4 py-2.5 bg-[#070c17]/90 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-3 text-xs">
-        <label className="flex items-center gap-2.5 text-slate-400">
-          <span>Stream Quality</span>
-          <input
-            type="range"
-            min="40"
-            max="95"
-            step="5"
-            value={quality}
-            onChange={(e) => setQuality(Number(e.target.value))}
-            className="w-24 accent-teal-400 dg-focus cursor-pointer"
-          />
-          <span className="tabular-nums text-slate-200 font-medium w-8">{quality}%</span>
-        </label>
+        {isBrowserMode ? (
+          <>
+            <span className="inline-flex items-center gap-1.5 text-slate-400">
+              <Cpu className="w-3.5 h-3.5 text-teal-400" />
+              <span>
+                MediaPipe Face Landmarker ({browserDelegate || 'WASM'}) · Private In-Browser Processing
+              </span>
+            </span>
+            <span className="text-[11px] text-slate-400">
+              {isActive
+                ? `Streaming Camera · ${showOverlay ? 'Overlay Active' : 'Raw Feed'}`
+                : 'Ready for getUserMedia'}
+            </span>
+          </>
+        ) : isDemoMode ? (
+          <>
+            <span className="text-slate-400">Static Evaluation Archive · Zero live capture</span>
+            <span className="text-[11px] text-violet-300">YawDD Benchmark Summary</span>
+          </>
+        ) : (
+          <>
+            <label className="flex items-center gap-2.5 text-slate-400">
+              <span>Stream Quality</span>
+              <input
+                type="range"
+                min="40"
+                max="95"
+                step="5"
+                value={quality}
+                onChange={(e) => setQuality(Number(e.target.value))}
+                className="w-24 accent-teal-400 dg-focus cursor-pointer"
+              />
+              <span className="tabular-nums text-slate-200 font-medium w-8">{quality}%</span>
+            </label>
 
-        <span className="text-[11px] text-slate-400">
-          {isActive
-            ? `Streaming JPEG @ ${quality}% · ${showOverlay ? 'Overlay Active' : 'Raw Feed'}`
-            : `Source: ${activeSourceLabel}`}
-        </span>
+            <span className="text-[11px] text-slate-400">
+              {isActive
+                ? `Streaming JPEG @ ${quality}% · ${showOverlay ? 'Overlay Active' : 'Raw Feed'}`
+                : `Source: ${activeSourceLabel}`}
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

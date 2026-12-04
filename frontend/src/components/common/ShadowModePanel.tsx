@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
-import { ChevronDown, Cpu, Shield } from 'lucide-react';
-import { LiveTelemetryPayload } from '../../types';
+import { ChevronDown, Cpu, Shield, Info } from 'lucide-react';
+import { AppRuntimeMode, LiveTelemetryPayload } from '../../types';
 
 interface ShadowModePanelProps {
+  runtimeMode: AppRuntimeMode;
   isActive: boolean;
   isTelemetryFresh: boolean;
   telemetry: LiveTelemetryPayload | null;
+  browserLatencyMs?: number | null;
 }
 
 export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
+  runtimeMode,
   isActive,
   isTelemetryFresh,
   telemetry,
+  browserLatencyMs = null,
 }) => {
   const [expanded, setExpanded] = useState(false);
 
+  const isBrowser = runtimeMode === 'browser';
   const cnn = isTelemetryFresh ? telemetry?.cnn_shadow ?? null : null;
   const earLeft = isTelemetryFresh ? telemetry?.ear?.left ?? null : null;
   const earRight = isTelemetryFresh ? telemetry?.ear?.right ?? null : null;
@@ -36,12 +41,20 @@ export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
               <span className="text-sm font-semibold text-white truncate">
                 Advanced Diagnostics & Shadow CNN
               </span>
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-300">
-                Passive
+              <span
+                className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                  isBrowser
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : 'bg-white/[0.06] text-slate-300'
+                }`}
+              >
+                {isBrowser ? 'CNN Unavailable' : 'Passive'}
               </span>
             </div>
             <p className="text-xs text-slate-400 truncate">
-              DriveEyeNet eye-state audit, per-eye EAR, and latency
+              {isBrowser
+                ? 'Per-eye EAR, Face Landmarker latency & CNN availability notice'
+                : 'DriveEyeNet eye-state audit, per-eye EAR, and latency'}
             </p>
           </div>
         </div>
@@ -61,12 +74,22 @@ export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
       >
         <div className="overflow-hidden">
           <div className="px-5 pb-5 pt-2 border-t border-white/[0.05] space-y-3 text-xs">
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-[#070b15]/90 text-slate-400 leading-relaxed">
-              <Shield className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
-              <span>
-                DriveEyeNet (trained on RT-BENE) runs passively in Shadow Mode for concordance auditing only. Alerts are governed strictly by TemporalRiskEngine (no CNN fusion active).
-              </span>
-            </div>
+            {isBrowser ? (
+              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-950/25 ring-1 ring-amber-400/25 text-slate-300 leading-relaxed">
+                <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-white">DriveEyeNet Shadow CNN is unavailable in public Browser AI mode:</strong>{' '}
+                  Trained weights (`best_model.pt`) were trained on RT-BENE (CC BY-NC-SA 4.0) and are excluded from the public MIT/Vercel bundle. Authoritative geometric EAR, MAR, PERCLOS, Head Pose, and TemporalRiskEngine monitoring remain fully active.
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2 p-3 rounded-xl bg-[#070b15]/90 text-slate-400 leading-relaxed">
+                <Shield className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+                <span>
+                  DriveEyeNet (trained on RT-BENE) runs passively in Shadow Mode for concordance auditing only. Alerts are governed strictly by TemporalRiskEngine (no CNN fusion active).
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 tabular-nums">
               <div className="p-3 rounded-xl bg-[#070b15]/90">
@@ -81,7 +104,9 @@ export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
               <div className="p-3 rounded-xl bg-[#070b15]/90">
                 <span className="text-[11px] text-slate-400 block">CNN Closed Prob</span>
                 <span className="text-sm font-semibold text-white mt-0.5 block">
-                  {cnn?.prediction !== undefined && cnn.prediction !== null
+                  {isBrowser
+                    ? 'Unavailable'
+                    : cnn?.prediction !== undefined && cnn.prediction !== null
                     ? `${(cnn.prediction * 100).toFixed(1)}%`
                     : '--'}
                 </span>
@@ -90,7 +115,9 @@ export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
               <div className="p-3 rounded-xl bg-[#070b15]/90">
                 <span className="text-[11px] text-slate-400 block">Smoothed CNN</span>
                 <span className="text-sm font-semibold text-white mt-0.5 block">
-                  {cnn?.smooth_mean !== undefined && cnn.smooth_mean !== null
+                  {isBrowser
+                    ? 'Unavailable'
+                    : cnn?.smooth_mean !== undefined && cnn.smooth_mean !== null
                     ? `${(cnn.smooth_mean * 100).toFixed(1)}%`
                     : '--'}
                 </span>
@@ -99,7 +126,9 @@ export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
               <div className="p-3 rounded-xl bg-[#070b15]/90">
                 <span className="text-[11px] text-slate-400 block">Confidence</span>
                 <span className="text-sm font-semibold text-white mt-0.5 block">
-                  {cnn?.confidence !== undefined && cnn.confidence !== null
+                  {isBrowser
+                    ? 'Unavailable'
+                    : cnn?.confidence !== undefined && cnn.confidence !== null
                     ? `${(cnn.confidence * 100).toFixed(0)}%`
                     : '--'}
                 </span>
@@ -109,17 +138,31 @@ export const ShadowModePanel: React.FC<ShadowModePanelProps> = ({
                 <span className="text-[11px] text-slate-400 block">EAR vs CNN</span>
                 <span
                   className={`text-xs font-semibold mt-0.5 block truncate ${
-                    cnn?.is_disagreement ? 'text-amber-300' : 'text-emerald-300'
+                    isBrowser
+                      ? 'text-slate-400'
+                      : cnn?.is_disagreement
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
                   }`}
                 >
-                  {cnn?.agreement ?? (isActive ? 'Evaluating...' : 'Standby')}
+                  {isBrowser
+                    ? 'Local Python only'
+                    : cnn?.agreement ?? (isActive ? 'Evaluating...' : 'Standby')}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-[#070b15]/90">
-                <span className="text-[11px] text-slate-400 block">CNN Latency</span>
+                <span className="text-[11px] text-slate-400 block">
+                  {isBrowser ? 'Frame Latency' : 'CNN Latency'}
+                </span>
                 <span className="text-sm font-semibold text-white mt-0.5 block">
-                  {cnn?.latency_ms ? `${cnn.latency_ms.toFixed(2)} ms` : '--'}
+                  {isBrowser
+                    ? browserLatencyMs !== null
+                      ? `${browserLatencyMs.toFixed(1)} ms`
+                      : '--'
+                    : cnn?.latency_ms
+                    ? `${cnn.latency_ms.toFixed(2)} ms`
+                    : '--'}
                 </span>
               </div>
             </div>

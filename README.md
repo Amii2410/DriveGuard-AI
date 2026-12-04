@@ -1,177 +1,136 @@
-# DriveGuard AI — Edge Computer Vision Driver Vigilance Monitor
+<div align="center">
 
-[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10.14-007ACC?style=flat-square)](https://developers.google.com/mediapipe)
-[![License: MIT](https://img.shields.io/badge/Code%20License-MIT-yellow.svg?style=flat-square)](LICENSE)
+# DriveGuard AI
+### Edge & In-Browser Computer Vision Driver Vigilance System
 
-> **Live Frontend Demo (Static Archive Preview):** `https://your-driveguard-demo.vercel.app` *(placeholder — deploy `frontend/` to Vercel with `VITE_DEMO_MODE=true`; live webcam inference runs locally via FastAPI)*
+[![Live Demo](https://img.shields.io/badge/Live%20App-driveguard--ai--ten.vercel.app-14b8a6?style=for-the-badge&logo=vercel&logoColor=white)](https://driveguard-ai-ten.vercel.app)
+[![GitHub](https://img.shields.io/badge/GitHub-Amii2410%2FDriveGuard--AI-0f172a?style=for-the-badge&logo=github)](https://github.com/Amii2410/DriveGuard-AI)
+[![License: MIT](https://img.shields.io/badge/Code%20License-MIT-38bdf8?style=for-the-badge)](LICENSE)
+[![Budget: ₹0](https://img.shields.io/badge/Cloud%20Cost-%E2%82%B90%20Edge%20%2F%20WASM-10b981?style=for-the-badge)](https://driveguard-ai-ten.vercel.app)
 
-**DriveGuard AI** is a local-first, edge-compute Driver Monitoring System (DMS) designed to detect drowsiness, sustained eye closure, fatigue yawning, and head distraction in real time on consumer CPUs with **₹0 cloud or API cost**.
+*Real-time drowsiness, eye closure, yawning, and 3D head-distraction monitoring running directly in your browser (MediaPipe WASM) or locally on Python/FastAPI — zero cloud video uploads, zero API fees.*
 
-It combines **MediaPipe FaceMesh (468 3D landmarks)**, a deterministic **TemporalRiskEngine**, and a passive **DriveEyeNet CNN (Shadow Mode)**, streaming MJPEG video and WebSocket telemetry from a **FastAPI** backend to a **React 18 + TypeScript + Tailwind CSS** cockpit and analytics interface.
+</div>
+
+---
+
+## Live Application & Execution Modes
+
+**Production Website:** **https://driveguard-ai-ten.vercel.app**
+
+DriveGuard AI supports **three cleanly separated execution modes** from one unified React cockpit:
+
+| Mode | Where It Runs | Key Capabilities |
+| :--- | :--- | :--- |
+| **Browser AI *(Default Public Mode)*** | Visitor's Browser (WebAssembly / WebGL) | Live `getUserMedia` webcam monitoring via **MediaPipe Tasks Vision Face Landmarker**, TypeScript **EAR / MAR / 10s PERCLOS / 3D Head Pose / 3s Calibration / TemporalRiskEngine**, interactive live charts, Web Audio chimes, and local **IndexedDB** session analytics. Zero server uploads. |
+| **Local Python Edge Engine** | `127.0.0.1:8000` (FastAPI + PyTorch) | Full Python pipeline (`FaceMesh`, OpenCV `SOLVEPNP_SQPNP`, MJPEG stream, WebSocket telemetry), recorded YawDD benchmark playback, SQLite `WAL` persistence, and **DriveEyeNet CNN Shadow Mode** (`best_model.pt`). |
+| **Recorded Evaluation Archive** | Static Browser Data | Inspect genuine recorded evaluation aggregates and transition logs from our YawDD benchmark ([temporal evaluation](reports/yawdd_temporal_evaluation.json)) without fabricating live camera telemetry. |
+
+> **Browser Shadow CNN Notice:** Public Browser AI omits `DriveEyeNet` weights (`best_model.pt`) because the model was trained on **RT-BENE (CC BY-NC-SA 4.0)**, whose NonCommercial ShareAlike license cannot be bundled inside an MIT/Vercel public web bundle. Geometric `TemporalRiskEngine` monitoring remains 100% active in Browser AI, while `DriveEyeNet Shadow Mode` runs in Local Python mode.
 
 ---
 
 ## Key Features
 
-- **100% Local Edge Inference:** Runs live on consumer CPUs (`Device 0` webcam or recorded `.avi`/`.mp4` benchmark clips) with zero external network calls or cloud inference costs.
-- **Multi-Cue Deterministic Vigilance Engine:**
-  - **Eye Aspect Ratio (EAR):** Bilateral 6-point EAR monitoring blinking vs. sustained eye closure.
-  - **Mouth Aspect Ratio (MAR):** Outer-lip MAR filtering conversational speech from sustained yawning.
-  - **Sliding-Window PERCLOS:** 10.0-second time-bounded percentage of eyelid closure (`>= 90` valid samples warmup).
-  - **3D Head Pose Estimation:** OpenCV `solvePnP` (`SOLVEPNP_SQPNP`) tracking pitch, yaw, and roll against an initial 3.0-second neutral calibration baseline.
-- **DriveEyeNet Shadow Mode:** Runs a lightweight `104,105`-parameter CNN passively on cropped `(60 × 36)` eye patches to log appearance-vs-geometry concordance without overriding deterministic safety rules.
-- **Real-Time Cockpit & Interactive Telemetry:**
-  - Multipart MJPEG live stream (`/api/stream/live`) with optional landmark overlay toggle.
-  - Latest-value WebSocket telemetry (`/ws/telemetry/{session_id}`) driving 6 interactive SVG charts (EAR, MAR, dual-threshold PERCLOS, 3-axis Head Pose, FPS, and Risk State Timeline) plus Web Audio warning/high-risk chimes.
-- **Persistent SQLite Analytics (`WAL` mode):**
-  - Stores non-PII session aggregates, per-state dwell durations (`normal_seconds`, `warning_seconds`, `high_risk_seconds`), and transition logs in `data/driveguard.db`.
-  - Includes date-range/source/status/search filters, non-destructive sub-second probe filtering, visual SVG trend charts, expandable session timelines, and CSV export.
-- **Public Evaluation Demo Mode:** Hosted Vercel frontend builds (`VITE_DEMO_MODE=true`) showcase genuine recorded YawDD evaluation archives cleanly without fabricating live webcam telemetry.
+- **Browser-Side Computer Vision (`@mediapipe/tasks-vision`):** Self-hosted Apache-2.0 WASM runtime and `face_landmarker.task` run directly on the user's webcam stream with canvas landmark overlays, fullscreen mode, camera permission handling, and automatic hardware release.
+- **Mathematically Verified TS ↔ Python Parity:** Pure TypeScript ports of EAR, MAR, 6-point Levenberg-Marquardt PnP + RQ Euler head-pose estimation (`<= 0.000001°` parity vs OpenCV `solvePnP`), 3s median baseline calibration, and `TemporalRiskEngine` verified against Python reference trajectories ([`tests/test_browser_parity.py`](tests/test_browser_parity.py)).
+- **Interactive Telemetry & Visual Analytics:** Six live SVG time-series charts (EAR, MAR, dual-threshold PERCLOS, Pitch/Yaw/Roll, FPS, Risk State Timeline), risk safety arc, searchable/sortable session history, trigger-reason breakdowns, and CSV export backed by IndexedDB (browser) or SQLite (local Python).
+- **Privacy by Architecture:** Raw webcam frames never leave the user's device and are never saved to disk or IndexedDB.
 
 ---
 
 ## System Architecture
 
 ```mermaid
-flowchart LR
-    Ingest["Video Ingestion (Webcam Device 0 / Recorded Video)"] --> Mesh["MediaPipe FaceMesh (468 Landmarks)"]
-    Mesh --> Metrics["Geometric Metrics (EAR, MAR, solvePnP Head Pose)"]
-    Mesh --> Crops["Eye Cropper (60x36 RGB)"]
-    Metrics --> Engine["TemporalRiskEngine (10s PERCLOS, Calibration, FSM Rules)"]
-    Crops --> CNN["DriveEyeNet Shadow Mode (104,105 Params, Passive Audit)"]
-    Engine --> API["FastAPI Gateway (/api/stream/live MJPEG + /ws/telemetry WS)"]
-    CNN --> API
-    Engine --> DB["SQLite WAL Persistence (data/driveguard.db)"]
-    API --> UI["React 18 Cockpit & Analytics UI"]
-    DB --> UI
+flowchart TB
+    subgraph Browser["Browser Client (Vercel / React 18 + TypeScript)"]
+        Cam["getUserMedia Webcam"] --> MP["MediaPipe Face Landmarker WASM (478 Landmarks)"]
+        MP --> Metrics["TS Geometry & PnP Head Pose + 3s Calibrator"]
+        Metrics --> Engine["TS TemporalRiskEngine (EAR, MAR, 10s PERCLOS, FSM)"]
+        Engine --> UI["Cockpit HUD, Live SVG Charts & Web Audio"]
+        Engine --> IDB["IndexedDB Local Analytics Store"]
+    end
+
+    subgraph LocalPython["Optional Local Python Edge Backend (127.0.0.1:8000)"]
+        PyCam["OpenCV Webcam / Recorded Video"] --> PyMesh["MediaPipe FaceMesh + DriveEyeNet Shadow CNN"]
+        PyMesh --> PyEngine["Python TemporalRiskEngine"]
+        PyEngine --> Gateway["FastAPI MJPEG + WebSocket Telemetry"]
+        PyEngine --> SQLite["SQLite WAL Persistence (data/driveguard.db)"]
+        Gateway --> UI
+    end
 ```
+
+---
+
+## Canonical Detection Rules ([`configs/default_config.yaml`](configs/default_config.yaml))
+
+| Indicator | Threshold | Duration / Window | Escalation State |
+| :--- | :--- | :--- | :--- |
+| **Sustained Eye Closure** | `EAR < 0.250` | `>= 0.50s` (`15` frames @ 30 FPS) | `HIGH_RISK` |
+| **Sustained Yawning** | `MAR >= 0.600` | `>= 0.667s` (`20` frames @ 30 FPS) | `WARNING` |
+| **Sliding-Window PERCLOS** | `10.0s` window (`>= 90` valid samples) | `>= 15%` / `>= 30%` | `WARNING` / `HIGH_RISK` |
+| **Head Pose Deviation** | `\|Yaw\| > 30.0°` or `\|Pitch\| > 25.0°` (3s calibrated) | `>= 0.50s` / `>= 1.00s` | `WARNING` / `HIGH_RISK` |
+| **Face Visibility Loss** | Undetected landmarks | `>= 1.50s` / `>= 3.00s` | `WARNING` / `HIGH_RISK` |
+
+---
+
+## Validated Evaluation Results
+
+All benchmark reports are stored under `reports/`:
+
+- **DriveEyeNet Eye-State CNN ([`reports/rt_bene_model_evaluation.md`](reports/rt_bene_model_evaluation.md)):** Custom 3-stage dual-`Conv2d` CNN (`104,105` params, `406.7 KB` FP32) trained on RT-BENE Folds 0–2 (12 subjects, `150,618` crops) and evaluated on the **Official Fold 3 validation split** (4 subjects: `s000`, `s011`, `s015`, `s016`; `64,082` crops at $\tau = 0.50$):
+  - **ROC-AUC:** `0.9888` | **PR-AUC:** `0.8883` | **Closed Recall:** `93.36%` | **Open Specificity:** `94.75%` | **CPU Latency:** `2.32 ms`
+- **YawDD Full-Video Evaluation ([`reports/yawdd_temporal_evaluation.md`](reports/yawdd_temporal_evaluation.md), [`reports/milestone_8_yawdd_disagreement_audit.md`](reports/milestone_8_yawdd_disagreement_audit.md)):** Across `1,366` frames (`Normal`, `Talking`, `Yawning`): `0` false yawn alerts during speech/normal driving, `74` detected yawn frames (`0` false positives), `100%` landmark tracking stability, `87.99%` strict EAR–CNN agreement (`9.44%` disagreement, `2.56%` uncertain), and `11.35 ms` mean Python CPU frame latency.
 
 ---
 
 ## Technology Stack
 
-- **Computer Vision & Deep Learning:** Python 3.11, MediaPipe `0.10.14`, OpenCV `>=4.8`, PyTorch `>=2.2`, ONNX Runtime `>=1.17`, NumPy `1.26.4`, SciPy `>=1.11`
-- **Backend & Persistence:** FastAPI `>=0.110`, Uvicorn, Starlette WebSockets, Pydantic `>=2.6`, PyYAML, SQLite (WAL mode)
-- **Frontend & Visualization:** React `18.3`, TypeScript `5.6`, Vite `5.4`, Tailwind CSS `3.4`, Lucide React, Web Audio API, custom responsive SVG charts
+- **Browser AI & UI:** React 18, TypeScript 5.6, `@mediapipe/tasks-vision` (WASM + WebGL), Vite 5.4, Tailwind CSS 3.4, Lucide React, IndexedDB, Web Audio API
+- **Python Edge Backend:** Python 3.11, FastAPI, Uvicorn, MediaPipe `0.10.14`, OpenCV, PyTorch, NumPy `1.26.4`, SciPy, SQLite (WAL)
 
 ---
 
-## Canonical Risk Rules (`configs/default_config.yaml` & `TemporalEngineConfig`)
+## Local Installation & Running
 
-| Cue | Threshold / Window | Escalation Rule | Authoritative Risk State |
-| :--- | :--- | :--- | :--- |
-| **Sustained Eye Closure** | `EAR < 0.250` | Continuous closure `>= 0.50s` (`15` frames @ 30 FPS) | `HIGH_RISK` (`sustained_eye_closure`) |
-| **Yawning** | `MAR >= 0.600` | Continuous mouth opening `>= 0.667s` (`20` frames @ 30 FPS) | `WARNING` (`yawning`) |
-| **PERCLOS** | `10.0s` sliding window (`min_valid_samples: 90`) | `>= 15%` -> `WARNING`; `>= 30%` -> `HIGH_RISK` | `WARNING` / `HIGH_RISK` |
-| **Head Pose Deviation** | `|Yaw| > 30.0°` or `|Pitch| > 25.0°` (calibrated `3.0s`) | `>= 0.50s` -> `WARNING`; `>= 1.00s` -> `HIGH_RISK` | `WARNING` / `HIGH_RISK` |
-| **Face Visibility Loss** | Missing landmarks | `>= 1.50s` -> `WARNING`; `>= 3.00s` -> `HIGH_RISK` | `WARNING` / `HIGH_RISK` |
-
----
-
-## Model Architecture & Validated Evaluation Results
-
-### 1. DriveEyeNet Eye-State CNN (`src/models/eye_state_classifier.py`)
-- **Architecture:** Custom 3-stage dual-`Conv2d` regularized CNN (NOT MobileNetV3) taking `(3, 36, 60)` RGB eye crops (`24 -> 48 -> 64` channels with BatchNorm, LeakyReLU, MaxPool2d, Global Average Pooling, and `64 -> 32 -> 1` classifier head). *(An optional ~10.8K-parameter depthwise-separable `MobileEyeNet` baseline is also included in code.)*
-- **Footprint:** **104,105 parameters** (~406.7 KB FP32 tensor weights; ~1.28 MB checkpoint `.pt` with training metadata).
-- **RT-BENE Evaluation (`reports/rt_bene_model_evaluation.md`):**
-  - **Training Split:** Official Folds 0–2 (**12 subjects**, `150,618` binary eye crops).
-  - **Validation Split:** Official **Fold 3** (**4 subjects**: `s000`, `s011`, `s015`, `s016`; `64,082` eye crops under natural ~5.3% blink prevalence). *Note: RT-BENE metadata has no separate held-out test split; these are official Fold 3 validation metrics at $\tau = 0.50$.*
-  - **ROC-AUC:** `0.9888` | **PR-AUC:** `0.8883`
-  - **Closed-Eye Recall:** `93.36%` | **Open-Eye Specificity:** `94.75%` | **Validation Accuracy:** `94.67%`
-  - **Mean CPU Inference Latency:** `2.32 ms` (batch size 1, AMD Zen 3 CPU)
-
-### 2. Full-Video YawDD Evaluation (`1,366` frames across 3 sequences)
-- **Temporal Yawn Discrimination (`reports/yawdd_temporal_evaluation.json`):** `0` false yawn frames across `1-FemaleNoGlasses-Normal.avi` (419 frames) and `1-FemaleNoGlasses-Talking.avi` (560 frames); `74` detected yawn frames (`0` false positives) on `1-FemaleNoGlasses-Yawning.avi` (387 frames). *(YawDD lacks ground-truth annotations for blinks/microsleep/head pose; non-yawn transitions also reflect eye/head rules.)*
-- **Shadow Mode Concordance (`reports/milestone_8_yawdd_disagreement_summary.json`):** `100%` face and bilateral eye landmark detection; `87.99%` strict EAR-CNN agreement (`87.77%` open, `0.22%` closed), `9.44%` disagreement, `2.56%` uncertain CNN predictions; `3.43 ms` mean Shadow CNN latency and `11.35 ms` total frame latency (`~88.1 FPS` offline throughput).
-
----
-
-## Installation & Local Launch
-
-### Prerequisites
-- Python **3.11.x** (64-bit)
-- Node.js **18+** & npm
-- Optional: UVC webcam on Device `0` (or recorded `.avi`/`.mp4` video)
-
-### 1. Backend Setup
+### Frontend Only (Browser AI Mode)
 ```bash
-git clone https://github.com/your-username/DriveGuard-AI.git
-cd DriveGuard-AI
-
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# Linux / macOS:
-source .venv/bin/activate
-
-pip install -r requirements.txt
+git clone https://github.com/Amii2410/DriveGuard-AI.git
+cd DriveGuard-AI/frontend
+npm install
+npm run dev
 ```
 
-### 2. Frontend Setup
+### Full Stack (Local Python Edge + Shadow CNN + SQLite)
 ```bash
+# Terminal 1 — FastAPI Backend
+python -m venv .venv
+.venv\Scripts\activate          # Windows (Linux/macOS: source .venv/bin/activate)
+pip install -r requirements.txt
+.venv\Scripts\python.exe -m uvicorn backend.server:app --host 127.0.0.1 --port 8000
+
+# Terminal 2 — React Vite Frontend
 cd frontend
 npm install
-npm run build
-cd ..
-```
-
-### 3. Run Locally
-**Terminal 1 — FastAPI Edge Backend (`http://127.0.0.1:8000`):**
-```bash
-.venv\Scripts\python.exe -m uvicorn backend.server:app --host 127.0.0.1 --port 8000
-```
-
-**Terminal 2 — React Vite Frontend (`http://127.0.0.1:5173`):**
-```bash
-cd frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-### 4. Automated Verification
-Unit and integration tests isolate SQLite persistence automatically into temporary directories via `tests/conftest.py` (never writing to `data/driveguard.db`).
+### Verification Commands
 ```bash
-# Run core 230 unit & integration tests (skips multi-hour full-dataset image scans)
-.venv\Scripts\python.exe -m pytest tests/ --ignore=tests/test_rt_bene_dataset.py --ignore=tests/test_mrl_eye_dataset.py -q
+# Python-to-TypeScript CV parity + core backend/CV tests
+.venv\Scripts\python.exe -m pytest tests/test_browser_parity.py tests/test_temporal_engine.py tests/test_session_history.py tests/test_e2e_workflow.py -q
 
-# Frontend TypeScript & production build check
+# Frontend production build
 cd frontend && npm run build
 ```
 
 ---
 
-## Vercel Frontend Deployment (Public Evaluation Demo Mode)
+## Dataset Credits, Licensing & Limitations
 
-Vercel deploys the static Vite frontend (`frontend/` root directory, configured in `frontend/vercel.json`) at ₹0 cost. Because live webcam capture and Python CV inference run on local hardware, hosted previews should set:
-
-```env
-VITE_DEMO_MODE=true
-```
-
-In Public Demo Mode, the UI displays an explicit archive banner and serves genuine recorded aggregate metrics and discrete transition logs derived from our YawDD benchmark evaluation (`reports/yawdd_temporal_evaluation.json`, attribution: Abtahi et al., *ACM MMSys 2014*) without redistributing any video frames or fabricating live webcam telemetry.
-
----
-
-## Dataset Acknowledgments & Licensing
-
-- **Source Code:** Licensed under the **[MIT License](LICENSE)** (dependencies use permissive MIT, BSD-3-Clause, Apache-2.0, and ISC licenses).
-- **Datasets (Excluded from Repository via `.gitignore`):**
-  - **RT-BENE** ([Zenodo 3685316](https://zenodo.org/records/3685316)): K. Cortacero, T. Fischer, Y. Demiris, *ICCV Workshops 2019* — **CC BY-NC-SA 4.0** (Non-Commercial ShareAlike).
-  - **YawDD**: S. Abtahi, M. Omidyeganeh, S. Shirmohammadi, B. Hariri, *ACM MMSys 2014* — Non-commercial academic research use; original videos are not redistributed.
-  - **MRL Eye Dataset**: Non-commercial academic research use.
-- **Trained Weights Distribution Policy (`checkpoints/eye_state/best_model.pt`):**
-  - Because `DriveEyeNet` was trained on **RT-BENE (CC BY-NC-SA 4.0)**, the trained checkpoint (`1.28 MB`, SHA-256 `09656882cb5f0733bdc0bb7444981e7679cd22fa5ed8ecbf756646fc91d4d4fd`) carries **CC BY-NC-SA 4.0** ShareAlike non-commercial restrictions and is excluded from the MIT Git source tree.
-  - **Recommended Distribution:** Attach `best_model.pt` as a separate **GitHub Release** asset explicitly labeled **CC BY-NC-SA 4.0** with its SHA-256 checksum, or regenerate locally using `scripts/download_rt_bene.py` and `scripts/train_eye_state.py`. Core MediaPipe + `TemporalRiskEngine` monitoring works without the optional Shadow CNN weights.
-
----
-
-## Known Limitations
-
-1. **Lighting & Occlusions:** Low cabin illumination or opaque/reflective sunglasses degrade MediaPipe ocular landmarks and trigger face/eye visibility warnings unless IR illumination is used.
-2. **Validation Scope:** RT-BENE Fold 3 metrics reflect cropped eye images rather than unconstrained driving video, and YawDD labels cover only mouth actions (`Normal`, `Talking`, `Yawning`).
-3. **No Hardware Actuation / No Clinical Diagnosis:** PERCLOS and EAR are physiological surrogates, not medical diagnoses; DriveEyeNet runs strictly in passive Shadow Mode, and ESP32 hardware alerts are simulated via protocol logs.
-4. **Local Backend Requirement:** Live webcam monitoring and SQLite persistence require running FastAPI locally; Vercel hosts the frontend UI and static recorded evaluation demo only.
+- **Source Code:** **[MIT License](LICENSE)**
+- **Browser Model Assets:** `@mediapipe/tasks-vision` & `face_landmarker.task` — **Apache-2.0** (Google MediaPipe)
+- **Datasets (Excluded from Repo via `.gitignore`):**
+  - **RT-BENE** ([Zenodo 3685316](https://zenodo.org/records/3685316)): K. Cortacero, T. Fischer, Y. Demiris, *ICCV Workshops 2019* — **CC BY-NC-SA 4.0**.
+  - **YawDD**: S. Abtahi, M. Omidyeganeh, S. Shirmohammadi, B. Hariri, *ACM MMSys 2014* — Non-commercial academic research.
+- **Known Limitations:** Extreme low light or opaque sunglasses degrade landmark accuracy; RT-BENE metrics reflect Fold 3 validation eye crops rather than unconstrained video; PERCLOS/EAR are physiological surrogate indicators (not medical diagnoses); live webcam access in Browser AI requires HTTPS (provided by Vercel) or `localhost`.

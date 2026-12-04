@@ -1,5 +1,5 @@
 import React from 'react';
-import { SessionStatus, RiskLevel } from '../../types';
+import { AppRuntimeMode, SessionStatus, RiskLevel } from '../../types';
 import { UseLiveTelemetryReturn } from '../../hooks/useLiveTelemetry';
 import { CameraViewport } from '../common/CameraViewport';
 import { DriverStatusPanel } from '../common/DriverStatusPanel';
@@ -13,6 +13,7 @@ import { formatReasonMeta, INGESTION_SOURCES } from '../../utils/riskLabels';
 import { RotateCcw, Volume2, VolumeX, Camera, Film, Play, Square } from 'lucide-react';
 
 interface LiveMonitoringViewProps {
+  runtimeMode: AppRuntimeMode;
   session: SessionStatus | null;
   onStartSession: (sourceOverride?: string | number) => void;
   onStopSession: () => void;
@@ -20,10 +21,19 @@ interface LiveMonitoringViewProps {
   telemetryHook: UseLiveTelemetryReturn;
   selectedSource: string | number;
   onSelectSource: (src: string | number) => void;
-  demoMode?: boolean;
+  onSwitchToDemo?: () => void;
+  browserStream?: MediaStream | null;
+  browserVideoRef?: React.RefObject<HTMLVideoElement>;
+  browserCanvasRef?: React.RefObject<HTMLCanvasElement>;
+  browserOverlay?: boolean;
+  onToggleBrowserOverlay?: () => void;
+  browserModelLoading?: boolean;
+  browserDelegate?: 'GPU' | 'CPU' | null;
+  browserLatencyMs?: number | null;
 }
 
 export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
+  runtimeMode,
   session,
   onStartSession,
   onStopSession,
@@ -31,8 +41,18 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   telemetryHook,
   selectedSource,
   onSelectSource,
-  demoMode = false,
+  onSwitchToDemo,
+  browserStream,
+  browserVideoRef,
+  browserCanvasRef,
+  browserOverlay,
+  onToggleBrowserOverlay,
+  browserModelLoading,
+  browserDelegate,
+  browserLatencyMs,
 }) => {
+  const isBrowserMode = runtimeMode === 'browser';
+  const isDemoMode = runtimeMode === 'recorded_demo';
   const isActive = session?.is_active ?? false;
   const {
     wsState,
@@ -48,7 +68,10 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   } = telemetryHook;
 
   const isTelemetryFresh =
-    isActive && wsState === 'CONNECTED' && telemetry !== null && !isStale;
+    isActive &&
+    (isBrowserMode || wsState === 'CONNECTED') &&
+    telemetry !== null &&
+    !isStale;
 
   const authoritativeRisk: RiskLevel | 'UNAVAILABLE' | null = !isActive
     ? null
@@ -71,12 +94,16 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Focused Stream Control Header (Single Start/Stop CTA) */}
+      {/* Focused Stream Control Header */}
       <div className="animate-dg-enter rounded-2xl dg-surface-elevated px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
           <span
             className={`w-2.5 h-2.5 rounded-full ${
-              wsState === 'CONNECTED' && !isStale
+              isBrowserMode
+                ? isActive
+                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                  : 'bg-teal-400'
+                : wsState === 'CONNECTED' && !isStale
                 ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
                 : wsState === 'CONNECTING' || (wsState === 'CONNECTED' && isStale)
                 ? 'bg-amber-400 animate-pulse'
@@ -86,48 +113,67 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             }`}
           />
           <span className="text-slate-300 font-medium">
-            Telemetry Stream:{' '}
-            <strong className="text-white">
-              {wsState === 'CONNECTED' && isStale ? 'Stale (>2s)' : wsState}
-            </strong>
+            {isBrowserMode ? (
+              <>
+                On-Device Vision:{' '}
+                <strong className="text-white">
+                  {isActive ? `RUNNING (${browserDelegate || 'WASM'})` : 'STANDBY'}
+                </strong>
+              </>
+            ) : isDemoMode ? (
+              <>
+                Archive Mode: <strong className="text-violet-200">STATIC EVALUATION</strong>
+              </>
+            ) : (
+              <>
+                Telemetry Stream:{' '}
+                <strong className="text-white">
+                  {wsState === 'CONNECTED' && isStale ? 'Stale (>2s)' : wsState}
+                </strong>
+              </>
+            )}
           </span>
-          {(wsState === 'ERROR' || wsState === 'DISCONNECTED' || isStale) && isActive && (
-            <button
-              type="button"
-              onClick={reconnect}
-              className="inline-flex items-center gap-1 text-teal-400 hover:text-teal-300 underline dg-focus cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" /> Reconnect
-            </button>
-          )}
+          {!isBrowserMode &&
+            (wsState === 'ERROR' || wsState === 'DISCONNECTED' || isStale) &&
+            isActive && (
+              <button
+                type="button"
+                onClick={reconnect}
+                className="inline-flex items-center gap-1 text-teal-400 hover:text-teal-300 underline dg-focus cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> Reconnect
+              </button>
+            )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Stream source"
-            className="flex items-center bg-[#060a14]/90 p-1 rounded-xl ring-1 ring-white/[0.07]"
-          >
-            {INGESTION_SOURCES.map((src) => {
-              const selected = selectedSource === src.id;
-              return (
-                <button
-                  key={String(src.id)}
-                  type="button"
-                  disabled={isActive}
-                  onClick={() => onSelectSource(src.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium dg-focus cursor-pointer disabled:cursor-not-allowed ${
-                    selected
-                      ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45'
-                      : 'text-slate-400 hover:text-white disabled:opacity-50'
-                  }`}
-                >
-                  {src.isWebcam ? <Camera className="w-3 h-3" /> : <Film className="w-3 h-3" />}
-                  <span className="hidden sm:inline">{src.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
+          {!isBrowserMode && !isDemoMode && (
+            <div
+              role="group"
+              aria-label="Stream source"
+              className="flex items-center bg-[#060a14]/90 p-1 rounded-xl ring-1 ring-white/[0.07]"
+            >
+              {INGESTION_SOURCES.map((src) => {
+                const selected = selectedSource === src.id;
+                return (
+                  <button
+                    key={String(src.id)}
+                    type="button"
+                    disabled={isActive}
+                    onClick={() => onSelectSource(src.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium dg-focus cursor-pointer disabled:cursor-not-allowed ${
+                      selected
+                        ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45'
+                        : 'text-slate-400 hover:text-white disabled:opacity-50'
+                    }`}
+                  >
+                    {src.isWebcam ? <Camera className="w-3 h-3" /> : <Film className="w-3 h-3" />}
+                    <span className="hidden sm:inline">{src.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <button
             type="button"
@@ -146,13 +192,18 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             <button
               type="button"
               onClick={() => onStartSession(selectedSource)}
-              disabled={actionLoading || demoMode}
-              title={demoMode ? 'Live camera requires running FastAPI edge backend locally' : undefined}
+              disabled={actionLoading || isDemoMode}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 font-semibold dg-btn-press dg-focus disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>
-                {demoMode ? 'Local Edge Only' : actionLoading ? 'Starting...' : 'Start Monitoring'}
+                {isDemoMode
+                  ? 'Archive Mode'
+                  : actionLoading
+                  ? 'Starting...'
+                  : isBrowserMode
+                  ? 'Start Webcam AI'
+                  : 'Start Monitoring'}
               </span>
             </button>
           ) : (
@@ -172,15 +223,24 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 xl:col-span-8 space-y-5">
           <CameraViewport
+            runtimeMode={runtimeMode}
             session={session}
             selectedSource={selectedSource}
             onSelectSource={onSelectSource}
             onStartSession={onStartSession}
             onStopSession={onStopSession}
+            onSwitchToDemo={onSwitchToDemo}
             isCalibrating={isCalibrating}
             faceLost={faceLost}
             isTelemetryFresh={isTelemetryFresh}
             fpsDisplay={fpsDisplay}
+            browserStream={browserStream}
+            browserVideoRef={browserVideoRef}
+            browserCanvasRef={browserCanvasRef}
+            browserOverlay={browserOverlay}
+            onToggleBrowserOverlay={onToggleBrowserOverlay}
+            browserModelLoading={browserModelLoading}
+            browserDelegate={browserDelegate}
           />
           <AlertTimelineCard isActive={isActive} alertEvents={alertEvents} />
         </div>
@@ -248,9 +308,11 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           />
           <HeadPoseGauge pose={headPose} />
           <ShadowModePanel
+            runtimeMode={runtimeMode}
             isActive={isActive}
             isTelemetryFresh={isTelemetryFresh}
             telemetry={telemetry}
+            browserLatencyMs={browserLatencyMs}
           />
         </div>
       </div>

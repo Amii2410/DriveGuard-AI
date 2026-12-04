@@ -12,8 +12,9 @@ import {
   Gauge,
   ShieldAlert,
   Radio,
+  Cpu,
 } from 'lucide-react';
-import { SessionStatus, RiskLevel } from '../../types';
+import { AppRuntimeMode, SessionStatus, RiskLevel } from '../../types';
 import { UseLiveTelemetryReturn } from '../../hooks/useLiveTelemetry';
 import { RiskBadge } from '../common/RiskBadge';
 import { RiskStatusVisualizer } from '../common/RiskStatusVisualizer';
@@ -30,6 +31,7 @@ import {
 } from '../../utils/riskLabels';
 
 interface DashboardViewProps {
+  runtimeMode: AppRuntimeMode;
   session: SessionStatus | null;
   onStartSession: (sourceOverride?: string | number) => void;
   onStopSession: () => void;
@@ -38,11 +40,19 @@ interface DashboardViewProps {
   telemetryHook: UseLiveTelemetryReturn;
   selectedSource: string | number;
   onSelectSource: (src: string | number) => void;
-  demoMode?: boolean;
-  onEnableDemoMode?: () => void;
+  onSwitchToDemo?: () => void;
+  browserStream?: MediaStream | null;
+  browserVideoRef?: React.RefObject<HTMLVideoElement>;
+  browserCanvasRef?: React.RefObject<HTMLCanvasElement>;
+  browserOverlay?: boolean;
+  onToggleBrowserOverlay?: () => void;
+  browserModelLoading?: boolean;
+  browserDelegate?: 'GPU' | 'CPU' | null;
+  browserLatencyMs?: number | null;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  runtimeMode,
   session,
   onStartSession,
   onStopSession,
@@ -50,8 +60,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   telemetryHook,
   selectedSource,
   onSelectSource,
-  demoMode = false,
+  onSwitchToDemo,
+  browserStream,
+  browserVideoRef,
+  browserCanvasRef,
+  browserOverlay,
+  onToggleBrowserOverlay,
+  browserModelLoading,
+  browserDelegate,
+  browserLatencyMs = null,
 }) => {
+  const isBrowserMode = runtimeMode === 'browser';
+  const isDemoMode = runtimeMode === 'recorded_demo';
   const isActive = session?.is_active ?? false;
   const {
     wsState,
@@ -68,7 +88,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   } = telemetryHook;
 
   const isTelemetryFresh =
-    isActive && wsState === 'CONNECTED' && telemetry !== null && !isStale;
+    isActive &&
+    (isBrowserMode || wsState === 'CONNECTED') &&
+    telemetry !== null &&
+    !isStale;
 
   const authoritativeRisk: RiskLevel | 'UNAVAILABLE' | null = !isActive
     ? null
@@ -103,7 +126,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeReasons = isTelemetryFresh ? telemetry?.active_reasons ?? [] : [];
   const reasonDescriptions = activeReasons.map(formatReasonMeta);
 
-  const activeSourceLabel = isActive
+  const activeSourceLabel = isDemoMode
+    ? 'YawDD Recorded Archive'
+    : isBrowserMode
+    ? `Browser Webcam${browserDelegate ? ` (${browserDelegate})` : ''}`
+    : isActive
     ? session?.is_webcam
       ? 'Webcam · Device 0'
       : session?.source?.split('/').pop() || 'Recorded Clip'
@@ -111,7 +138,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Cockpit Command Bar (Single Authoritative Start / Stop CTA) */}
+      {/* Top Cockpit Command Bar */}
       <div className="animate-dg-enter rounded-2xl dg-surface-elevated p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -119,7 +146,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               DriveGuard Cockpit
             </h1>
             <RiskBadge level={authoritativeRisk} size="sm" />
-            {isActive && (isStale || wsState === 'ERROR') && (
+            <span
+              className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full ring-1 ${
+                isBrowserMode
+                  ? 'bg-teal-500/12 text-teal-200 ring-teal-400/30'
+                  : isDemoMode
+                  ? 'bg-violet-500/12 text-violet-200 ring-violet-400/30'
+                  : 'bg-cyan-500/12 text-cyan-200 ring-cyan-400/30'
+              }`}
+            >
+              {isBrowserMode
+                ? 'Browser AI · On-Device WASM'
+                : isDemoMode
+                ? 'Recorded Evaluation Archive'
+                : 'Local Python Edge'}
+            </span>
+            {!isBrowserMode && isActive && (isStale || wsState === 'ERROR') && (
               <button
                 type="button"
                 onClick={reconnect}
@@ -130,42 +172,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <p className="text-xs sm:text-sm text-slate-400">
-            Edge AI driver monitoring · MediaPipe FaceMesh landmarks, deterministic temporal safety rules & Shadow CNN audit.
+            {isBrowserMode
+              ? 'On-device MediaPipe Face Landmarker WASM + deterministic TemporalRiskEngine running privately inside your browser.'
+              : 'Edge AI driver monitoring · MediaPipe FaceMesh landmarks, deterministic temporal safety rules & Shadow CNN audit.'}
           </p>
         </div>
 
         {/* Source Picker + Audio + Single Primary Monitoring Action */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Video Source Selection"
-            className="flex items-center bg-[#060a14]/90 p-1 rounded-xl ring-1 ring-white/[0.07] overflow-x-auto max-w-full"
-          >
-            {INGESTION_SOURCES.map((src) => {
-              const selected = selectedSource === src.id;
-              return (
-                <button
-                  key={String(src.id)}
-                  type="button"
-                  disabled={isActive}
-                  onClick={() => onSelectSource(src.id)}
-                  title={src.label}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap dg-btn-press dg-focus cursor-pointer disabled:cursor-not-allowed ${
-                    selected
-                      ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-100 disabled:opacity-50'
-                  }`}
-                >
-                  {src.isWebcam ? (
-                    <Camera className="w-3.5 h-3.5" />
-                  ) : (
-                    <Film className="w-3.5 h-3.5" />
-                  )}
-                  <span>{src.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
+          {isBrowserMode ? (
+            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#060a14]/90 ring-1 ring-white/[0.07] text-xs text-teal-200 font-medium">
+              <Camera className="w-3.5 h-3.5 text-teal-400" />
+              <span>Browser Webcam</span>
+            </div>
+          ) : (
+            !isDemoMode && (
+              <div
+                role="group"
+                aria-label="Video Source Selection"
+                className="flex items-center bg-[#060a14]/90 p-1 rounded-xl ring-1 ring-white/[0.07] overflow-x-auto max-w-full"
+              >
+                {INGESTION_SOURCES.map((src) => {
+                  const selected = selectedSource === src.id;
+                  return (
+                    <button
+                      key={String(src.id)}
+                      type="button"
+                      disabled={isActive}
+                      onClick={() => onSelectSource(src.id)}
+                      title={src.label}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap dg-btn-press dg-focus cursor-pointer disabled:cursor-not-allowed ${
+                        selected
+                          ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-100 disabled:opacity-50'
+                      }`}
+                    >
+                      {src.isWebcam ? (
+                        <Camera className="w-3.5 h-3.5" />
+                      ) : (
+                        <Film className="w-3.5 h-3.5" />
+                      )}
+                      <span>{src.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
 
           <button
             type="button"
@@ -185,16 +238,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onStartSession(selectedSource)}
-              disabled={actionLoading || demoMode}
-              title={demoMode ? 'Live camera requires running FastAPI edge backend locally' : undefined}
+              disabled={actionLoading || isDemoMode}
+              title={
+                isDemoMode
+                  ? 'Switch to Browser AI or Local Python in the sidebar to start webcam monitoring'
+                  : undefined
+              }
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 font-semibold text-sm shadow-lg shadow-teal-500/25 dg-btn-press dg-focus disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>
-                {demoMode
-                  ? 'Local Edge Only'
+                {isDemoMode
+                  ? 'Archive Mode Active'
                   : actionLoading
                   ? 'Starting...'
+                  : isBrowserMode
+                  ? 'Start Webcam AI'
                   : 'Start Monitoring'}
               </span>
             </button>
@@ -214,7 +273,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Asymmetric Bento Telemetry Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Session Duration */}
         <div
           style={{ animationDelay: '0ms' }}
           className="animate-dg-enter rounded-2xl dg-glass dg-card-hover p-4 ring-1 ring-white/[0.06] flex items-center justify-between gap-3"
@@ -233,7 +291,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Processing FPS */}
         <div
           style={{ animationDelay: '45ms' }}
           className="animate-dg-enter rounded-2xl dg-glass dg-card-hover p-4 ring-1 ring-white/[0.06] flex items-center justify-between gap-3"
@@ -244,7 +301,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {fpsVal === '--' ? '--' : `${fpsVal} FPS`}
             </span>
             <span className="text-[11px] text-slate-400 block truncate mt-0.5">
-              {frameVal !== null ? `${frameVal} frames analyzed` : 'Local CPU pipeline'}
+              {frameVal !== null ? `${frameVal} frames analyzed` : 'On-device vision loop'}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-violet-500/12 text-violet-300 shrink-0">
@@ -252,7 +309,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Alert Count Card */}
         <div
           style={{ animationDelay: '90ms' }}
           className="animate-dg-enter rounded-2xl dg-glass dg-card-hover p-4 ring-1 ring-white/[0.06] flex items-center justify-between gap-3"
@@ -289,13 +345,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Compact Telemetry Link / Overview */}
         <div
           style={{ animationDelay: '135ms' }}
           className="animate-dg-enter rounded-2xl dg-glass dg-card-hover p-4 ring-1 ring-white/[0.06] flex items-center justify-between gap-3"
         >
           <div className="min-w-0">
-            <span className="text-xs font-medium text-slate-400 block">Telemetry Stream</span>
+            <span className="text-xs font-medium text-slate-400 block">
+              {isBrowserMode ? 'Inference Engine' : 'Telemetry Stream'}
+            </span>
             <span
               className={`text-xl sm:text-2xl font-bold mt-0.5 block ${
                 isTelemetryFresh
@@ -314,8 +371,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : 'Syncing'}
             </span>
             <span className="text-[11px] text-slate-400 block truncate mt-0.5 flex items-center gap-1.5">
-              <Layers className="w-3 h-3 text-teal-400 shrink-0" />
-              <span>{isActive ? `WS ${wsState.toLowerCase()}` : 'Ready to stream'}</span>
+              {isBrowserMode ? (
+                <>
+                  <Cpu className="w-3 h-3 text-teal-400 shrink-0" />
+                  <span>
+                    {browserLatencyMs !== null
+                      ? `${browserLatencyMs.toFixed(1)} ms / frame`
+                      : 'Local WASM ready'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Layers className="w-3 h-3 text-teal-400 shrink-0" />
+                  <span>{isActive ? `WS ${wsState.toLowerCase()}` : 'Ready to stream'}</span>
+                </>
+              )}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-emerald-500/12 text-emerald-400 shrink-0 relative">
@@ -327,20 +397,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Main Hero Cockpit (Camera Focal Point + Risk/Activity Rail) */}
+      {/* Main Hero Cockpit */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 xl:col-span-8 space-y-5">
           <div className="animate-dg-enter" style={{ animationDelay: '60ms' }}>
             <CameraViewport
+              runtimeMode={runtimeMode}
               session={session}
               selectedSource={selectedSource}
               onSelectSource={onSelectSource}
               onStartSession={onStartSession}
               onStopSession={onStopSession}
+              onSwitchToDemo={onSwitchToDemo}
               isCalibrating={isCalibrating}
               faceLost={faceLost}
               isTelemetryFresh={isTelemetryFresh}
               fpsDisplay={fpsVal}
+              browserStream={browserStream}
+              browserVideoRef={browserVideoRef}
+              browserCanvasRef={browserCanvasRef}
+              browserOverlay={browserOverlay}
+              onToggleBrowserOverlay={onToggleBrowserOverlay}
+              browserModelLoading={browserModelLoading}
+              browserDelegate={browserDelegate}
             />
           </div>
 
@@ -350,7 +429,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="lg:col-span-5 xl:col-span-4 space-y-5">
-          {/* Authoritative Risk Card with Visual Safety Arc */}
           <div
             style={{ animationDelay: '90ms' }}
             className={`animate-dg-enter rounded-2xl dg-surface-elevated p-5 transition-all duration-250 space-y-4 ${
@@ -376,7 +454,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {!isActive ? (
               <p className="text-xs text-slate-400 leading-relaxed">
-                Session is in standby. Start webcam or recorded-video monitoring to evaluate continuous risk transitions.
+                {isBrowserMode
+                  ? 'Browser AI is in standby. Click Start Webcam AI to launch private on-device drowsiness & distraction monitoring.'
+                  : 'Session is in standby. Start webcam or recorded-video monitoring to evaluate continuous risk transitions.'}
               </p>
             ) : !isTelemetryFresh ? (
               <p className="text-xs text-amber-300 leading-relaxed">
@@ -416,9 +496,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="animate-dg-enter" style={{ animationDelay: '210ms' }}>
             <ShadowModePanel
+              runtimeMode={runtimeMode}
               isActive={isActive}
               isTelemetryFresh={isTelemetryFresh}
               telemetry={telemetry}
+              browserLatencyMs={browserLatencyMs}
             />
           </div>
         </div>

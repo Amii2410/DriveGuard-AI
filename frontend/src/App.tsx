@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavTab, HealthResponse, SessionStatus } from './types';
+import {
+  AppRuntimeMode,
+  BrowserDetectorSettings,
+  DEFAULT_BROWSER_SETTINGS,
+  NavTab,
+  HealthResponse,
+  SessionStatus,
+} from './types';
 import { apiService } from './services/api';
 import { Sidebar } from './components/layout/Sidebar';
 import { DashboardView } from './components/views/DashboardView';
@@ -7,33 +14,55 @@ import { LiveMonitoringView } from './components/views/LiveMonitoringView';
 import { AnalyticsView } from './components/views/AnalyticsView';
 import { SettingsView } from './components/views/SettingsView';
 import { useLiveTelemetry } from './hooks/useLiveTelemetry';
-import { AlertTriangle, ShieldAlert, X, Info } from 'lucide-react';
+import { useBrowserVisionSession } from './hooks/useBrowserVisionSession';
+import { AlertTriangle, ShieldAlert, X, Info, Cpu } from 'lucide-react';
 import { formatReasonMeta } from './utils/riskLabels';
 import { DEMO_ARCHIVE_NOTICE } from './data/recordedEvaluationDemo';
 
-export const App: React.FC = () => {
-  const isEnvDemo = import.meta.env.VITE_DEMO_MODE === 'true';
-  const isHostedWithoutRemoteApi =
-    typeof window !== 'undefined' &&
-    !['localhost', '127.0.0.1'].includes(window.location.hostname) &&
-    !import.meta.env.VITE_API_BASE_URL;
+const SETTINGS_STORAGE_KEY = 'driveguard_browser_settings_v1';
 
-  const [demoMode, setDemoMode] = useState<boolean>(isEnvDemo || isHostedWithoutRemoteApi);
+function loadSavedSettings(): BrowserDetectorSettings {
+  if (typeof window === 'undefined') return DEFAULT_BROWSER_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_BROWSER_SETTINGS;
+    return { ...DEFAULT_BROWSER_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_BROWSER_SETTINGS;
+  }
+}
+
+function getInitialRuntimeMode(): AppRuntimeMode {
+  const explicitMode = import.meta.env.VITE_RUNTIME_MODE as AppRuntimeMode | undefined;
+  if (explicitMode === 'browser' || explicitMode === 'local_backend' || explicitMode === 'recorded_demo') {
+    return explicitMode;
+  }
+  const isLocalHost =
+    typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  if (isLocalHost) {
+    return 'local_backend';
+  }
+  // Default public Vercel deployments directly to functional Browser AI mode
+  return 'browser';
+}
+
+export const App: React.FC = () => {
+  const [runtimeMode, setRuntimeMode] = useState<AppRuntimeMode>(getInitialRuntimeMode);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [browserSettings, setBrowserSettings] = useState<BrowserDetectorSettings>(loadSavedSettings);
+
+  // Local Python Backend states
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthLoading, setHealthLoading] = useState<boolean>(true);
+  const [healthLoading, setHealthLoading] = useState<boolean>(runtimeMode === 'local_backend');
   const [healthError, setHealthError] = useState<boolean>(false);
-
-  const [session, setSession] = useState<SessionStatus | null>(null);
-  const [actionLoading, setActionLoading] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Default to Live Webcam (Device 0)
+  const [localSession, setLocalSession] = useState<SessionStatus | null>(null);
+  const [localActionLoading, setLocalActionLoading] = useState<boolean>(false);
+  const [localErrorMessage, setLocalErrorMessage] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<string | number>(0);
 
   const checkHealth = useCallback(async () => {
-    if (demoMode) {
+    if (runtimeMode !== 'local_backend') {
       setHealthLoading(false);
       setHealthError(false);
       return;
@@ -47,85 +76,147 @@ export const App: React.FC = () => {
     } finally {
       setHealthLoading(false);
     }
-  }, [demoMode]);
+  }, [runtimeMode]);
 
   const checkSession = useCallback(async () => {
-    if (demoMode) return;
+    if (runtimeMode !== 'local_backend') return;
     try {
       const data = await apiService.getSessionStatus();
-      setSession(data);
+      setLocalSession(data);
     } catch {
       // Backend unreachable or session unavailable
     }
-  }, [demoMode]);
+  }, [runtimeMode]);
 
-  const telemetryHook = useLiveTelemetry(session, checkSession);
+  const localTelemetryHook = useLiveTelemetry(
+    runtimeMode === 'local_backend' ? localSession : null,
+    checkSession
+  );
+
+  const browserVision = useBrowserVisionSession(browserSettings);
 
   useEffect(() => {
+    if (runtimeMode !== 'local_backend') return;
     checkHealth();
     checkSession();
-
     const interval = setInterval(() => {
       checkHealth();
       checkSession();
     }, 8000);
-
     return () => clearInterval(interval);
-  }, [checkHealth, checkSession]);
+  }, [runtimeMode, checkHealth, checkSession]);
 
   useEffect(() => {
-    if (!session?.is_active || telemetryHook.wsState === 'CONNECTED') return;
+    if (runtimeMode !== 'local_backend') return;
+    if (!localSession?.is_active || localTelemetryHook.wsState === 'CONNECTED') return;
     const fastPoll = setInterval(() => {
       checkSession();
     }, 1000);
     return () => clearInterval(fastPoll);
-  }, [session?.is_active, telemetryHook.wsState, checkSession]);
+  }, [runtimeMode, localSession?.is_active, localTelemetryHook.wsState, checkSession]);
 
-  const handleStartSession = useCallback(
+  const handleSaveSettings = useCallback((next: BrowserDetectorSettings) => {
+    setBrowserSettings(next);
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage write restriction
+    }
+  }, []);
+
+  const handleLocalStartSession = useCallback(
     async (sourceOverride?: string | number) => {
-      setActionLoading(true);
-      setErrorMessage(null);
-      telemetryHook.clearAlert();
+      setLocalActionLoading(true);
+      setLocalErrorMessage(null);
+      localTelemetryHook.clearAlert();
       const src = sourceOverride !== undefined ? sourceOverride : selectedSource;
       try {
         const result = await apiService.startSession({ source: src });
-        setSession(result);
+        setLocalSession(result);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Failed to start session';
-        setErrorMessage(msg);
+        setLocalErrorMessage(msg);
       } finally {
-        setActionLoading(false);
+        setLocalActionLoading(false);
       }
     },
-    [selectedSource, telemetryHook]
+    [selectedSource, localTelemetryHook]
+  );
+
+  const handleLocalStopSession = useCallback(async () => {
+    setLocalActionLoading(true);
+    setLocalErrorMessage(null);
+    localTelemetryHook.clearAlert();
+    try {
+      const result = await apiService.stopSession(localSession?.session_id || undefined);
+      setLocalSession(result);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to stop session';
+      setLocalErrorMessage(msg);
+    } finally {
+      setLocalActionLoading(false);
+    }
+  }, [localSession?.session_id, localTelemetryHook]);
+
+  const activeSession =
+    runtimeMode === 'browser'
+      ? browserVision.session
+      : runtimeMode === 'local_backend'
+      ? localSession
+      : null;
+
+  const activeTelemetryHook =
+    runtimeMode === 'browser' ? browserVision.telemetryHook : localTelemetryHook;
+
+  const activeActionLoading =
+    runtimeMode === 'browser' ? browserVision.actionLoading : localActionLoading;
+
+  const activeErrorMessage =
+    runtimeMode === 'browser' ? browserVision.errorMessage : localErrorMessage;
+
+  const handleStartSession = useCallback(
+    async (sourceOverride?: string | number) => {
+      if (runtimeMode === 'browser') {
+        await browserVision.startBrowserSession();
+      } else if (runtimeMode === 'local_backend') {
+        await handleLocalStartSession(sourceOverride);
+      }
+    },
+    [runtimeMode, browserVision, handleLocalStartSession]
   );
 
   const handleStopSession = useCallback(async () => {
-    setActionLoading(true);
-    setErrorMessage(null);
-    telemetryHook.clearAlert();
-    try {
-      const result = await apiService.stopSession(session?.session_id || undefined);
-      setSession(result);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to stop session';
-      setErrorMessage(msg);
-    } finally {
-      setActionLoading(false);
+    if (runtimeMode === 'browser') {
+      await browserVision.stopBrowserSession();
+    } else if (runtimeMode === 'local_backend') {
+      await handleLocalStopSession();
     }
-  }, [session?.session_id, telemetryHook]);
+  }, [runtimeMode, browserVision, handleLocalStopSession]);
+
+  const handleRuntimeModeChange = useCallback(
+    async (nextMode: AppRuntimeMode) => {
+      if (nextMode === runtimeMode) return;
+      if (runtimeMode === 'browser' && browserVision.session?.is_active) {
+        await browserVision.stopBrowserSession();
+      } else if (runtimeMode === 'local_backend' && localSession?.is_active) {
+        await handleLocalStopSession();
+      }
+      setRuntimeMode(nextMode);
+    },
+    [runtimeMode, browserVision, localSession?.is_active, handleLocalStopSession]
+  );
 
   const activeTransition =
-    session?.is_active &&
-    !telemetryHook.isStale &&
-    telemetryHook.latestAlert &&
-    telemetryHook.latestAlert.current_state !== 'NORMAL'
-      ? telemetryHook.latestAlert
+    activeSession?.is_active &&
+    !activeTelemetryHook.isStale &&
+    activeTelemetryHook.latestAlert &&
+    activeTelemetryHook.latestAlert.current_state !== 'NORMAL'
+      ? activeTelemetryHook.latestAlert
       : null;
 
   return (
-    <div className="relative min-h-screen bg-[#050811] text-slate-100 flex flex-col md:flex-row font-sans selection:bg-teal-500/30 selection:text-teal-200 overflow-x-hidden">
-      {/* Subtle Ambient Background Gradients (GPU-composited, pointer-events-none) */}
+    <div className="relative min-h-screen bg-[#040712] text-slate-100 flex flex-col md:flex-row font-sans selection:bg-teal-500/30 selection:text-teal-200 overflow-x-hidden">
+      {/* Subtle Ambient Background Gradients */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden z-0"
@@ -140,16 +231,18 @@ export const App: React.FC = () => {
         onTabChange={setActiveTab}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        runtimeMode={runtimeMode}
+        onRuntimeModeChange={handleRuntimeModeChange}
         health={health}
         healthLoading={healthLoading}
         healthError={healthError}
-        isSessionActive={session?.is_active ?? false}
-        wsState={telemetryHook.wsState}
+        isSessionActive={activeSession?.is_active ?? false}
+        wsState={activeTelemetryHook.wsState}
       />
 
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        {/* Public Evaluation Demo Mode Banner */}
-        {demoMode && (
+        {/* Mode Context Strip when in Recorded Evaluation or Offline Local Backend */}
+        {runtimeMode === 'recorded_demo' && (
           <div
             role="status"
             className="bg-violet-950/85 border-b border-violet-400/35 text-violet-100 px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 backdrop-blur-xl"
@@ -158,15 +251,36 @@ export const App: React.FC = () => {
               <Info className="w-4 h-4 text-violet-300 shrink-0" />
               <span>{DEMO_ARCHIVE_NOTICE}</span>
             </div>
-            {!isEnvDemo && !isHostedWithoutRemoteApi && (
-              <button
-                type="button"
-                onClick={() => setDemoMode(false)}
-                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium cursor-pointer"
-              >
-                Return to Local Edge Backend
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => handleRuntimeModeChange('browser')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 ring-1 ring-teal-400/35 font-medium cursor-pointer"
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              <span>Switch to Browser AI Webcam</span>
+            </button>
+          </div>
+        )}
+
+        {runtimeMode === 'local_backend' && healthError && (
+          <div
+            role="status"
+            className="bg-slate-900/90 border-b border-amber-400/30 text-amber-100 px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 backdrop-blur-xl"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>
+                Local Python backend (`127.0.0.1:8000`) is offline. Use Browser AI to run MediaPipe Face Landmarker directly in your browser without Python.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleRuntimeModeChange('browser')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold cursor-pointer"
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              <span>Use Browser AI Instead</span>
+            </button>
           </div>
         )}
 
@@ -199,7 +313,7 @@ export const App: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={telemetryHook.clearAlert}
+              onClick={activeTelemetryHook.clearAlert}
               aria-label="Dismiss Alert"
               className="p-1 hover:bg-black/25 rounded text-current opacity-80 hover:opacity-100 dg-focus cursor-pointer"
             >
@@ -209,18 +323,22 @@ export const App: React.FC = () => {
         )}
 
         {/* Global Error Banner */}
-        {errorMessage && (
+        {activeErrorMessage && (
           <div
             role="alert"
             className="animate-dg-alert bg-rose-950/85 border-b border-rose-500/40 text-rose-200 px-4 sm:px-6 py-2.5 text-xs flex items-center justify-between backdrop-blur-xl"
           >
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{activeErrorMessage}</span>
             </div>
             <button
               type="button"
-              onClick={() => setErrorMessage(null)}
+              onClick={() =>
+                runtimeMode === 'browser'
+                  ? browserVision.clearError()
+                  : setLocalErrorMessage(null)
+              }
               aria-label="Dismiss Error"
               className="p-1 hover:bg-rose-900/50 rounded text-rose-300 hover:text-white dg-focus cursor-pointer"
             >
@@ -229,48 +347,76 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Smooth Page Transition Container */}
+        {/* Main Content */}
         <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-4 lg:py-5">
           <div key={activeTab} className="animate-dg-page">
             {activeTab === 'dashboard' && (
               <DashboardView
-                session={session}
+                runtimeMode={runtimeMode}
+                session={activeSession}
                 onStartSession={handleStartSession}
                 onStopSession={handleStopSession}
-                actionLoading={actionLoading}
+                actionLoading={activeActionLoading}
                 onNavigateToLive={() => setActiveTab('live')}
-                telemetryHook={telemetryHook}
+                telemetryHook={activeTelemetryHook}
                 selectedSource={selectedSource}
                 onSelectSource={setSelectedSource}
-                demoMode={demoMode}
-                onEnableDemoMode={() => setDemoMode(true)}
+                onSwitchToDemo={() => handleRuntimeModeChange('recorded_demo')}
+                browserStream={browserVision.mediaStream}
+                browserVideoRef={browserVision.videoRef}
+                browserCanvasRef={browserVision.canvasRef}
+                browserOverlay={browserVision.showOverlay}
+                onToggleBrowserOverlay={() => browserVision.setShowOverlay((v) => !v)}
+                browserModelLoading={browserVision.modelLoading}
+                browserDelegate={browserVision.delegateType}
+                browserLatencyMs={browserVision.measuredLatencyMs}
               />
             )}
 
             {activeTab === 'live' && (
               <LiveMonitoringView
-                session={session}
+                runtimeMode={runtimeMode}
+                session={activeSession}
                 onStartSession={handleStartSession}
                 onStopSession={handleStopSession}
-                actionLoading={actionLoading}
-                telemetryHook={telemetryHook}
+                actionLoading={activeActionLoading}
+                telemetryHook={activeTelemetryHook}
                 selectedSource={selectedSource}
                 onSelectSource={setSelectedSource}
-                demoMode={demoMode}
+                onSwitchToDemo={() => handleRuntimeModeChange('recorded_demo')}
+                browserStream={browserVision.mediaStream}
+                browserVideoRef={browserVision.videoRef}
+                browserCanvasRef={browserVision.canvasRef}
+                browserOverlay={browserVision.showOverlay}
+                onToggleBrowserOverlay={() => browserVision.setShowOverlay((v) => !v)}
+                browserModelLoading={browserVision.modelLoading}
+                browserDelegate={browserVision.delegateType}
+                browserLatencyMs={browserVision.measuredLatencyMs}
               />
             )}
 
-            {activeTab === 'analytics' && <AnalyticsView demoMode={demoMode} />}
+            {activeTab === 'analytics' && <AnalyticsView runtimeMode={runtimeMode} />}
 
-            {activeTab === 'settings' && <SettingsView />}
+            {activeTab === 'settings' && (
+              <SettingsView
+                runtimeMode={runtimeMode}
+                settings={browserSettings}
+                onSaveSettings={handleSaveSettings}
+              />
+            )}
           </div>
         </main>
 
         <footer className="border-t border-white/[0.05] px-4 sm:px-6 py-3 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>DriveGuard AI · Autonomous Edge Driver Safety Monitor</span>
+          <span>DriveGuard AI · Privacy-First Edge Driver Safety Monitor</span>
           <span className="tabular-nums">
-            {health ? health.engine || health.service : 'Connecting to backend...'} · WS{' '}
-            {telemetryHook.wsState}
+            {runtimeMode === 'browser'
+              ? `Browser AI (MediaPipe WASM${browserVision.delegateType ? ` · ${browserVision.delegateType}` : ''})`
+              : runtimeMode === 'recorded_demo'
+              ? 'Recorded Evaluation Archive'
+              : health
+              ? `${health.engine || health.service} · WS ${localTelemetryHook.wsState}`
+              : 'Local Python Backend'}
           </span>
         </footer>
       </div>

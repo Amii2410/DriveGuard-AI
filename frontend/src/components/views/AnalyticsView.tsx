@@ -20,14 +20,25 @@ import {
   Film,
   Info,
   BarChart3,
+  Trash2,
+  Cpu,
+  Server,
+  Archive,
 } from 'lucide-react';
 import {
+  AppRuntimeMode,
   HistoricSessionRecord,
   SessionDetailResponse,
   AnalyticsSummaryData,
   HistoryFilterParams,
 } from '../../types';
 import { apiService } from '../../services/api';
+import {
+  clearBrowserHistory,
+  getBrowserAnalyticsSummary,
+  getBrowserSessionDetails,
+  listBrowserSessions,
+} from '../../services/browserHistoryStore';
 import {
   getDemoAnalyticsSummary,
   getDemoHistorySessions,
@@ -40,6 +51,7 @@ import { ErrorState } from '../common/ErrorState';
 import { EmptyState } from '../common/EmptyState';
 
 type DatePreset = 'all' | '24h' | '7d' | '30d' | 'custom';
+type AnalyticsSourceStore = 'browser_idb' | 'local_sqlite' | 'recorded_archive';
 type SortField =
   | 'start_time'
   | 'duration_seconds'
@@ -61,10 +73,31 @@ function escapeCsvCell(value: unknown): string {
 }
 
 interface AnalyticsViewProps {
-  demoMode?: boolean;
+  runtimeMode?: AppRuntimeMode;
 }
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }) => {
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ runtimeMode = 'browser' }) => {
+  const defaultStore: AnalyticsSourceStore =
+    runtimeMode === 'local_backend'
+      ? 'local_sqlite'
+      : runtimeMode === 'recorded_demo'
+      ? 'recorded_archive'
+      : 'browser_idb';
+
+  const [analyticsStore, setAnalyticsStore] = useState<AnalyticsSourceStore>(defaultStore);
+  const [confirmClear, setConfirmClear] = useState<boolean>(false);
+  const [clearing, setClearing] = useState<boolean>(false);
+
+  useEffect(() => {
+    setAnalyticsStore(
+      runtimeMode === 'local_backend'
+        ? 'local_sqlite'
+        : runtimeMode === 'recorded_demo'
+        ? 'recorded_archive'
+        : 'browser_idb'
+    );
+  }, [runtimeMode]);
+
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
@@ -139,7 +172,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    if (demoMode) {
+    if (analyticsStore === 'recorded_archive') {
       const sumData = getDemoAnalyticsSummary(activeFilters);
       const histData = getDemoHistorySessions(PAGE_SIZE, page * PAGE_SIZE, activeFilters);
       setSummary(sumData);
@@ -149,29 +182,42 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
       return;
     }
     try {
-      const [sumData, histData] = await Promise.all([
-        apiService.getAnalyticsSummary(activeFilters),
-        apiService.getHistorySessions(PAGE_SIZE, page * PAGE_SIZE, activeFilters),
-      ]);
+      const [sumData, histData] =
+        analyticsStore === 'browser_idb'
+          ? await Promise.all([
+              getBrowserAnalyticsSummary(activeFilters),
+              listBrowserSessions(PAGE_SIZE, page * PAGE_SIZE, activeFilters),
+            ])
+          : await Promise.all([
+              apiService.getAnalyticsSummary(activeFilters),
+              apiService.getHistorySessions(PAGE_SIZE, page * PAGE_SIZE, activeFilters),
+            ]);
       setSummary(sumData);
       setSessions(histData.sessions || []);
       setTotalSessions(histData.total || 0);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to load session history';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : analyticsStore === 'local_sqlite'
+          ? 'Local Python backend unreachable. Switch to Browser AI (IndexedDB) or Recorded Archive above.'
+          : 'Failed to load session history';
       setError(msg);
     } finally {
       setLoading(false);
     }
-  }, [activeFilters, page, demoMode]);
+  }, [activeFilters, page, analyticsStore]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  // Reset to page 0 when filters change
+  // Reset to page 0 when filters or store change
   useEffect(() => {
     setPage(0);
+    setExpandedSessionId(null);
   }, [
+    analyticsStore,
     datePreset,
     customStartDate,
     customEndDate,
@@ -183,6 +229,19 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
     sortDir,
   ]);
 
+  const handleClearBrowserHistory = async () => {
+    setClearing(true);
+    try {
+      await clearBrowserHistory();
+      setConfirmClear(false);
+      setDetailCache({});
+      setExpandedSessionId(null);
+      await fetchData();
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const handleToggleExpandSession = async (sessionId: string) => {
     if (expandedSessionId === sessionId) {
       setExpandedSessionId(null);
@@ -192,7 +251,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
     if (detailCache[sessionId]) return;
 
     setDetailLoadingId(sessionId);
-    if (demoMode) {
+    if (analyticsStore === 'recorded_archive') {
       const det = getDemoSessionDetails(sessionId);
       if (det) {
         setDetailCache((prev) => ({ ...prev, [sessionId]: det }));
@@ -201,8 +260,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
       return;
     }
     try {
-      const det = await apiService.getSessionDetails(sessionId);
-      setDetailCache((prev) => ({ ...prev, [sessionId]: det }));
+      const det =
+        analyticsStore === 'browser_idb'
+          ? await getBrowserSessionDetails(sessionId)
+          : await apiService.getSessionDetails(sessionId);
+      if (det) {
+        setDetailCache((prev) => ({ ...prev, [sessionId]: det }));
+      }
     } catch {
       // Leave uncached on fetch failure
     } finally {
@@ -222,9 +286,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
   const handleExportCsv = async () => {
     setExporting(true);
     try {
-      const fullData = demoMode
-        ? getDemoHistorySessions(500, 0, activeFilters)
-        : await apiService.getHistorySessions(500, 0, activeFilters);
+      const fullData =
+        analyticsStore === 'recorded_archive'
+          ? getDemoHistorySessions(500, 0, activeFilters)
+          : analyticsStore === 'browser_idb'
+          ? await listBrowserSessions(500, 0, activeFilters)
+          : await apiService.getHistorySessions(500, 0, activeFilters);
       const rows = fullData.sessions || [];
       const headers = [
         'session_id',
@@ -300,37 +367,105 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ demoMode = false }
 
   return (
     <div className="space-y-6">
-      {/* Page Header + Export & Refresh */}
-      <div className="animate-dg-enter rounded-2xl dg-surface-elevated p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Vigilance Analytics & Session Intelligence
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Interactive telemetry trends, trigger diagnostics, and searchable SQLite session logs.
-          </p>
+      {/* Page Header + Store Switcher + Export & Refresh */}
+      <div className="animate-dg-enter rounded-2xl dg-surface-elevated p-5 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Vigilance Analytics & Session Intelligence
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+              {analyticsStore === 'browser_idb'
+                ? 'Viewing your private on-device Browser AI sessions stored locally in IndexedDB.'
+                : analyticsStore === 'recorded_archive'
+                ? 'Viewing static recorded YawDD benchmark evaluation results (distinct from your live sessions).'
+                : 'Viewing local FastAPI SQLite session persistence logs.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {analyticsStore === 'browser_idb' && totalSessions > 0 && (
+              confirmClear ? (
+                <div className="inline-flex items-center gap-1.5 bg-rose-950/60 ring-1 ring-rose-500/40 px-2.5 py-1.5 rounded-xl text-xs">
+                  <span className="text-rose-200">Delete all browser sessions?</span>
+                  <button
+                    type="button"
+                    disabled={clearing}
+                    onClick={handleClearBrowserHistory}
+                    className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer"
+                  >
+                    {clearing ? 'Clearing...' : 'Confirm'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="px-2 py-0.5 rounded bg-white/10 text-slate-200 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/30 text-xs font-medium dg-focus cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear Browser History</span>
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={loading || exporting || totalSessions === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 ring-1 ring-teal-400/35 text-xs font-semibold dg-btn-press dg-focus cursor-pointer disabled:opacity-45"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={fetchData}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 ring-1 ring-white/[0.08] text-xs font-medium dg-btn-press dg-focus cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={loading || exporting || totalSessions === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 ring-1 ring-teal-400/35 text-xs font-semibold dg-btn-press dg-focus cursor-pointer disabled:opacity-45"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={fetchData}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 ring-1 ring-white/[0.08] text-xs font-medium dg-btn-press dg-focus cursor-pointer disabled:opacity-50"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
+        {/* Data Source Selector Pills (Clearly separates Browser Sessions vs Recorded Benchmarks vs Local SQLite) */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/[0.06]">
+          <span className="text-xs text-slate-400 mr-1">Dataset Source:</span>
+          {[
+            { id: 'browser_idb', label: 'My Browser AI Sessions (IndexedDB)', icon: Cpu },
+            { id: 'recorded_archive', label: 'Recorded YawDD Evaluation Archive', icon: Archive },
+            { id: 'local_sqlite', label: 'Local Python SQLite DB', icon: Server },
+          ].map((opt) => {
+            const Icon = opt.icon;
+            const active = analyticsStore === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAnalyticsStore(opt.id as AnalyticsSourceStore)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium dg-focus cursor-pointer transition-colors ${
+                  active
+                    ? opt.id === 'recorded_archive'
+                      ? 'bg-violet-500/20 text-violet-200 ring-1 ring-violet-400/45'
+                      : 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45'
+                    : 'bg-[#060a14]/80 text-slate-400 hover:text-white ring-1 ring-white/[0.06]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
