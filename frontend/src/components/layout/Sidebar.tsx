@@ -18,6 +18,7 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   runtimeMode: AppRuntimeMode;
   onRuntimeModeChange: (mode: AppRuntimeMode) => void;
+  localPythonAllowed: boolean;
   health: HealthResponse | null;
   healthLoading: boolean;
   healthError: boolean;
@@ -32,6 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   runtimeMode,
   onRuntimeModeChange,
+  localPythonAllowed,
   health,
   healthLoading,
   healthError,
@@ -177,7 +179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={`w-full rounded-lg bg-[#0c1322] text-teal-200 ring-1 ring-white/10 dg-focus text-xs disabled:opacity-45 ${collapsed ? 'px-1 py-2' : 'px-3 py-2'}`}
           >
             <option value="browser">{collapsed ? 'Web' : 'Browser AI'}</option>
-            <option value="local_backend">{collapsed ? 'API' : 'Local Python'}</option>
+            {localPythonAllowed && <option value="local_backend">{collapsed ? 'API' : 'Local Python'}</option>}
             <option value="recorded_demo">{collapsed ? 'Eval' : 'Eval Archive'}</option>
           </select>
         </div>
@@ -226,7 +228,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="px-2 py-1 rounded-lg bg-[#0c1322] text-[11px] text-teal-200 ring-1 ring-white/10"
           >
             <option value="browser">Browser AI</option>
-            <option value="local_backend">Local Python</option>
+            {localPythonAllowed && <option value="local_backend">Local Python</option>}
             <option value="recorded_demo">Eval Archive</option>
           </select>
 

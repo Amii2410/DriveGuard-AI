@@ -44,7 +44,10 @@ function loadSavedSettings(): BrowserDetectorSettings {
   }
 }
 
+const localPythonAllowed = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(window.location.hostname);
+
 function getInitialRuntimeMode(): AppRuntimeMode {
+  if (!localPythonAllowed) return 'browser';
   const explicitMode = import.meta.env.VITE_RUNTIME_MODE as AppRuntimeMode | undefined;
   if (explicitMode === 'browser' || explicitMode === 'local_backend' || explicitMode === 'recorded_demo') {
     return explicitMode;
@@ -217,7 +220,7 @@ export const App: React.FC = () => {
 
   const handleRuntimeModeChange = useCallback(
     async (nextMode: AppRuntimeMode) => {
-      if (nextMode === runtimeMode) return;
+      if (nextMode === runtimeMode || (nextMode === 'local_backend' && !localPythonAllowed)) return;
       if (runtimeMode === 'browser' && browserVision.session?.is_active) {
         await browserVision.stopBrowserSession();
       } else if (runtimeMode === 'local_backend' && localSession?.is_active) {
@@ -284,6 +287,7 @@ export const App: React.FC = () => {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         runtimeMode={runtimeMode}
         onRuntimeModeChange={handleRuntimeModeChange}
+        localPythonAllowed={localPythonAllowed}
         health={health}
         healthLoading={healthLoading}
         healthError={healthError}
