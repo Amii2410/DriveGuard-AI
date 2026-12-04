@@ -23,6 +23,7 @@ interface CameraViewportProps {
   onSelectSource: (source: string | number) => void;
   onStartSession: (sourceOverride?: string | number) => void;
   onStopSession: () => void;
+  actionLoading?: boolean;
   onSwitchToDemo?: () => void;
   isCalibrating: boolean;
   faceLost: boolean;
@@ -31,6 +32,10 @@ interface CameraViewportProps {
   compact?: boolean;
   // Browser AI mode props
   browserStream?: MediaStream | null;
+  browserVideoUrl?: string | null;
+  browserPlaybackTimeRef?: React.MutableRefObject<number>;
+  onBrowserVideoError?: () => void;
+  browserDemoAvailable?: boolean;
   browserVideoRef?: React.RefObject<HTMLVideoElement>;
   browserCanvasRef?: React.RefObject<HTMLCanvasElement>;
   browserOverlay?: boolean;
@@ -46,6 +51,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
   onSelectSource,
   onStartSession,
   onStopSession,
+  actionLoading = false,
   onSwitchToDemo,
   isCalibrating,
   faceLost,
@@ -53,6 +59,10 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
   fpsDisplay,
   compact = false,
   browserStream,
+  browserVideoUrl,
+  browserPlaybackTimeRef,
+  onBrowserVideoError,
+  browserDemoAvailable,
   browserVideoRef,
   browserCanvasRef,
   browserOverlay = true,
@@ -80,23 +90,37 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
     setStreamError(false);
   }, [sessionId, isActive, localOverlay, runtimeMode]);
 
-  // Bind active MediaStream cleanly across Dashboard <-> LiveMonitoring mounts
+  // Bind either webcam or private/approved video across cockpit view mounts.
   useEffect(() => {
-    if (!isBrowserMode || !isActive || !browserStream || !browserVideoRef?.current) return;
+    if (!isBrowserMode || !isActive || !browserVideoRef?.current) return;
     const videoEl = browserVideoRef.current;
-    if (videoEl.srcObject !== browserStream) {
-      videoEl.srcObject = browserStream;
-    }
-    videoEl
-      .play()
-      .then(() => {
-        setStreamLoaded(true);
-        setStreamError(false);
-      })
-      .catch(() => {
-        setStreamLoaded(true);
+    let cancelled = false;
+    const play = () => {
+      if (cancelled) return;
+      videoEl.play().then(() => {
+        if (!cancelled) { setStreamLoaded(true); setStreamError(false); }
+      }).catch(() => {
+        if (!cancelled) { setStreamError(true); onBrowserVideoError?.(); }
       });
-  }, [isBrowserMode, isActive, browserStream, browserVideoRef]);
+    };
+    const onMetadata = () => {
+      if (browserPlaybackTimeRef?.current) videoEl.currentTime = browserPlaybackTimeRef.current;
+      play();
+    };
+    if (browserVideoUrl) {
+      videoEl.srcObject = null;
+      videoEl.addEventListener('loadedmetadata', onMetadata, { once: true });
+      videoEl.src = browserVideoUrl;
+    } else if (browserStream) {
+      videoEl.srcObject = browserStream;
+      play();
+    }
+    return () => {
+      cancelled = true;
+      videoEl.removeEventListener('loadedmetadata', onMetadata);
+      videoEl.pause();
+    };
+  }, [isBrowserMode, isActive, browserStream, browserVideoUrl, browserVideoRef, browserPlaybackTimeRef, onBrowserVideoError]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -131,16 +155,14 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
       ? apiService.getLiveStreamUrl(sessionId, quality, localOverlay)
       : null;
 
-  const activeIsWebcam = isBrowserMode
-    ? true
-    : isActive
+  const activeIsWebcam = isActive
     ? Boolean(session?.is_webcam)
     : selectedSource === 0;
 
   const activeSourceLabel = isDemoMode
     ? 'Recorded YawDD Evaluation Archive (Static)'
     : isBrowserMode
-    ? `On-Device Webcam · MediaPipe FaceLandmarker${browserDelegate ? ` (${browserDelegate})` : ''}`
+    ? `On-Device ${activeIsWebcam ? 'Webcam' : INGESTION_SOURCES.find((s) => s.id === selectedSource)?.shortLabel || 'Video'} · MediaPipe FaceLandmarker${browserDelegate ? ` (${browserDelegate})` : ''}`
     : isActive
     ? session?.is_webcam
       ? 'Local Python Webcam (Device 0)'
@@ -203,7 +225,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
                   ? 'Archive'
                   : isActive
                   ? isBrowserMode
-                    ? 'On-Device Live'
+                    ? (activeIsWebcam ? 'On-Device Live' : 'Video Analysis')
                     : 'Live'
                   : isErrorStatus
                   ? 'Camera Error'
@@ -251,6 +273,8 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
         className={`relative w-full bg-[#04070f] flex items-center justify-center overflow-hidden ${
           isFullscreen
             ? 'flex-1'
+            : !isActive
+            ? 'min-h-[360px] lg:min-h-[352px] lg:aspect-video'
             : compact
             ? 'aspect-video'
             : 'aspect-video max-h-[440px]'
@@ -275,13 +299,13 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               ref={browserVideoRef}
               playsInline
               muted
-              autoPlay
+              onError={() => { if (browserVideoUrl) onBrowserVideoError?.(); }}
               onLoadedData={() => setStreamLoaded(true)}
-              className="w-full h-full object-contain -scale-x-100"
+              className={`w-full h-full object-contain ${activeIsWebcam ? '-scale-x-100' : ''}`}
             />
             <canvas
               ref={browserCanvasRef}
-              className="pointer-events-none absolute inset-0 w-full h-full object-contain -scale-x-100"
+              className={`pointer-events-none absolute inset-0 w-full h-full object-contain ${activeIsWebcam ? '-scale-x-100' : ''}`}
             />
 
             {(!streamLoaded || browserModelLoading) && !streamError && (
@@ -298,7 +322,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
                     Loading Browser AI Face Landmarker...
                   </p>
                   <p className="text-xs text-slate-400 mt-1">
-                    Initializing MediaPipe WASM & webcam stream locally on your device
+                    Initializing MediaPipe WASM & selected video source on your device
                   </p>
                 </div>
               </div>
@@ -461,17 +485,17 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
             <div className="space-y-1.5">
               <h3 className="text-base sm:text-lg font-semibold text-white">
                 {isErrorStatus
-                  ? 'Camera Initialization Failed'
-                  : isBrowserMode
-                  ? 'Browser AI Vision Ready'
-                  : 'Local Edge Vision Ready'}
+                  ? 'Vision Source Initialization Failed'
+                  : actionLoading ? 'Starting Vision Engine…' : 'Cockpit Vision Ready'}
               </h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
                 {isErrorStatus
                   ? session?.error_message ||
-                    'Could not open webcam. Check browser camera permissions or switch to Recorded Evaluation.'
+                    'Could not open the selected source. Check camera permissions or choose a browser-compatible video.'
+                  : actionLoading
+                  ? 'Initializing the selected source. Please wait…'
                   : isBrowserMode
-                  ? 'All frames are processed strictly inside your browser via MediaPipe Face Landmarker WASM (zero uploads). Click Start Monitoring above and allow camera access.'
+                  ? (selectedSource === 0 ? 'Choose a video source below, then Start Monitoring. Webcam and clips are analyzed privately in your browser.' : browserDemoAvailable ? 'Start Monitoring to play and analyze the demo clip.' : 'Start Monitoring to select a private MP4 or WebM video for this scenario. No upload or Python required.')
                   : 'Select your live webcam or recorded YawDD clip, then click Start Monitoring above to stream telemetry.'}
               </p>
             </div>
@@ -487,24 +511,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
               </button>
             )}
 
-            {isBrowserMode && !isErrorStatus && (
-              <div className="grid grid-cols-3 gap-2.5 w-full text-left text-[11px]">
-                <div className="p-3 rounded-xl bg-[#090f1c]/90 ring-1 ring-white/[0.06]">
-                  <span className="text-teal-300 font-semibold block">On-Device WASM</span>
-                  <span className="text-slate-400 mt-0.5 block">Zero video frames leave your browser</span>
-                </div>
-                <div className="p-3 rounded-xl bg-[#090f1c]/90 ring-1 ring-white/[0.06]">
-                  <span className="text-cyan-300 font-semibold block">Full Metric Parity</span>
-                  <span className="text-slate-400 mt-0.5 block">EAR, MAR, 10s PERCLOS & 3D Pose</span>
-                </div>
-                <div className="p-3 rounded-xl bg-[#090f1c]/90 ring-1 ring-white/[0.06]">
-                  <span className="text-violet-300 font-semibold block">IndexedDB History</span>
-                  <span className="text-slate-400 mt-0.5 block">Private local session analytics</span>
-                </div>
-              </div>
-            )}
-
-            {!isBrowserMode && (
+            {(!isDemoMode) && (
               <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
                 {INGESTION_SOURCES.map((src) => {
                   const selected = selectedSource === src.id;
@@ -513,7 +520,8 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
                       key={String(src.id)}
                       type="button"
                       onClick={() => onSelectSource(src.id)}
-                      className={`p-3 rounded-xl text-left dg-btn-press dg-focus cursor-pointer transition-all duration-150 ${
+                      disabled={actionLoading}
+                      className={`p-3 rounded-xl text-left dg-btn-press dg-focus cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-150 ${
                         selected
                           ? 'bg-gradient-to-br from-teal-500/18 via-cyan-500/10 to-violet-500/10 ring-1 ring-teal-400/60 text-white shadow-[0_8px_24px_rgba(20,184,166,0.16)]'
                           : 'bg-[#090f1c]/90 ring-1 ring-white/[0.06] text-slate-300 hover:bg-[#10182b] hover:ring-white/[0.14]'
@@ -526,7 +534,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
                           ) : (
                             <Film className="w-3.5 h-3.5 text-cyan-400" />
                           )}
-                          {src.label}
+                          {isBrowserMode && !src.isWebcam ? src.shortLabel : src.label}
                         </span>
                         <span
                           className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
@@ -539,7 +547,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        {src.description}
+                        {isBrowserMode && !src.isWebcam ? 'Real video analysis · private on-device' : src.description}
                       </p>
                     </button>
                   );
@@ -562,8 +570,8 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
             </span>
             <span className="text-[11px] text-slate-400">
               {isActive
-                ? `Streaming Camera · ${showOverlay ? 'Overlay Active' : 'Raw Feed'}`
-                : 'Ready for getUserMedia'}
+                ? `${activeIsWebcam ? 'Streaming Camera' : 'Analyzing Video'} · ${showOverlay ? 'Overlay Active' : 'Raw Feed'}`
+                : 'Ready to monitor'}
             </span>
           </>
         ) : isDemoMode ? (

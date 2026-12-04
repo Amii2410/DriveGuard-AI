@@ -21,6 +21,7 @@ import {
 } from '../cv/metrics';
 import { HeadPoseCalibrator } from '../cv/calibration';
 import { TemporalRiskEngine } from '../cv/temporalEngine';
+import { BrowserEyeClassifier, browserEyeModelUrl } from '../cv/browserEyeClassifier';
 import { alertAudio } from '../utils/alertAudio';
 import {
   recordBrowserSessionEnd,
@@ -119,10 +120,18 @@ function formatCameraError(err: unknown): string {
   return err instanceof Error ? err.message : 'Unable to initialize browser webcam monitoring.';
 }
 
+export interface BrowserClip {
+  label: string;
+  media: File | string;
+}
+
 export interface BrowserVisionController {
   session: SessionStatus | null;
   telemetryHook: UseLiveTelemetryReturn;
   mediaStream: MediaStream | null;
+  videoUrl: string | null;
+  playbackTimeRef: React.MutableRefObject<number>;
+  failVideo: () => void;
   videoRef: React.RefObject<HTMLVideoElement>;
   canvasRef: React.RefObject<HTMLCanvasElement>;
   showOverlay: boolean;
@@ -133,7 +142,7 @@ export interface BrowserVisionController {
   modelLoading: boolean;
   delegateType: 'GPU' | 'CPU' | null;
   measuredLatencyMs: number | null;
-  startBrowserSession: () => Promise<void>;
+  startBrowserSession: (clip?: BrowserClip) => Promise<void>;
   stopBrowserSession: () => Promise<void>;
 }
 
@@ -146,6 +155,10 @@ export function useBrowserVisionSession(
 
   const [session, setSession] = useState<SessionStatus | null>(null);
   const [mediaStreamState, setMediaStreamState] = useState<MediaStream | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const clipUrlRef = useRef<string | null>(null);
+  const playbackTimeRef = useRef(0);
+  const startingRef = useRef(false);
   const [telemetry, setTelemetry] = useState<LiveTelemetryPayload | null>(null);
   const [history, setHistory] = useState<TelemetryPoint[]>([]);
   const [alertEvents, setAlertEvents] = useState<AlertTransitionEvent[]>([]);
@@ -181,6 +194,7 @@ export function useBrowserVisionSession(
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
   const engineRef = useRef<TemporalRiskEngine | null>(null);
   const calibratorRef = useRef<HeadPoseCalibrator | null>(null);
+  const cnnRef = useRef<BrowserEyeClassifier | null>(null);
 
   // Per-session metric accumulators for genuine IndexedDB analytics
   const statsRef = useRef({
@@ -224,6 +238,8 @@ export function useBrowserVisionSession(
   }, [settings]);
 
   const releaseCamera = useCallback(() => {
+    const cnn = cnnRef.current; cnnRef.current = null;
+    if (cnn) void cnn.dispose().catch(() => {});
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -242,7 +258,12 @@ export function useBrowserVisionSession(
     if (videoRef.current) {
       videoRef.current.pause();
       videoRef.current.srcObject = null;
+      videoRef.current.removeAttribute('src');
+      videoRef.current.load();
     }
+    if (clipUrlRef.current?.startsWith('blob:')) URL.revokeObjectURL(clipUrlRef.current);
+    clipUrlRef.current = null;
+    setVideoUrl(null);
     if (canvasRef.current) {
       const ctx = canvasRef.current.getContext('2d');
       if (ctx) {
@@ -251,7 +272,7 @@ export function useBrowserVisionSession(
     }
   }, []);
 
-  const stopBrowserSession = useCallback(async () => {
+  const stopBrowserSession = useCallback(async (failureMessage?: string) => {
     if (!isRunningRef.current && !activeSessionIdRef.current) {
       releaseCamera();
       return;
@@ -260,11 +281,12 @@ export function useBrowserVisionSession(
     const endedId = activeSessionIdRef.current;
     activeSessionIdRef.current = null;
 
+    const clipDuration = clipUrlRef.current ? playbackTimeRef.current : null;
     releaseCamera();
 
     const st = statsRef.current;
     const endEpochSec = Date.now() / 1000.0;
-    const durationSec = Math.max(0, endEpochSec - st.startEpochSec);
+    const durationSec = Math.max(0, clipDuration ?? (endEpochSec - st.startEpochSec));
     const fps = durationSec > 0 ? st.frameIdx / durationSec : 0;
 
     if (endedId) {
@@ -273,7 +295,7 @@ export function useBrowserVisionSession(
         duration_seconds: Number(durationSec.toFixed(2)),
         frames_processed: st.frameIdx,
         effective_fps: Number(fps.toFixed(2)),
-        status: 'COMPLETED',
+        status: failureMessage ? 'ERROR' : 'COMPLETED',
         warning_count: st.warningCount,
         high_risk_count: st.highRiskCount,
         avg_ear: st.earCount > 0 ? Number((st.earSum / st.earCount).toFixed(4)) : null,
@@ -291,10 +313,11 @@ export function useBrowserVisionSession(
       prev
         ? {
             ...prev,
-            status: 'STOPPED',
+            status: failureMessage ? 'ERROR' : 'STOPPED',
             is_active: false,
             frames_processed: st.frameIdx,
             elapsed_seconds: Number(durationSec.toFixed(2)),
+            error_message: failureMessage ?? null,
           }
         : null
     );
@@ -304,6 +327,13 @@ export function useBrowserVisionSession(
     setIsCalibrating(false);
     if (onFinishedRef.current) onFinishedRef.current();
   }, [releaseCamera]);
+
+  const failVideo = useCallback(() => {
+    if (!isRunningRef.current) return;
+    const message = 'Unable to play this video. Choose a browser-compatible MP4 or WebM file.';
+    setErrorMessage(message);
+    void stopBrowserSession(message);
+  }, [stopBrowserSession]);
 
   const processFrameLoop = useCallback(() => {
     if (!isRunningRef.current || !activeSessionIdRef.current) return;
@@ -320,15 +350,21 @@ export function useBrowserVisionSession(
       engine &&
       calibrator &&
       video.readyState >= 2 &&
+      !video.seeking &&
+      (!clipUrlRef.current || video.currentTime >= playbackTimeRef.current) &&
       video.videoWidth > 0 &&
       video.videoHeight > 0 &&
       video.currentTime !== statsRef.current.lastVideoTime
     ) {
       const st = statsRef.current;
+      const previousVideoTime = st.lastVideoTime;
       st.lastVideoTime = video.currentTime;
       const tFrameStart = performance.now();
-      const elapsedSec = (tFrameStart - st.startMonoMs) / 1000.0;
+      const isClip = clipUrlRef.current !== null;
+      if (isClip) playbackTimeRef.current = video.currentTime;
+      const elapsedSec = isClip ? video.currentTime : (tFrameStart - st.startMonoMs) / 1000.0;
       const dtSec =
+        isClip ? (previousVideoTime < 0 ? 0 : Math.max(0, Math.min(1, video.currentTime - previousVideoTime))) :
         st.lastFrameMonoMs > 0
           ? Math.max(0, Math.min(1.0, (tFrameStart - st.lastFrameMonoMs) / 1000.0))
           : 0;
@@ -348,7 +384,15 @@ export function useBrowserVisionSession(
       const w = video.videoWidth;
       const h = video.videoHeight;
 
-      const detection = landmarker.detectForVideo(video, tFrameStart);
+      let detection;
+      try {
+        detection = landmarker.detectForVideo(video, tFrameStart);
+      } catch {
+        const message = 'Browser vision processing failed. Stop and start the session again.';
+        setErrorMessage(message);
+        void stopBrowserSession(message);
+        return;
+      }
       const faceLms = detection.faceLandmarks?.[0] ?? null;
       const faceDetected = Boolean(faceLms && faceLms.length >= 468);
 
@@ -390,6 +434,8 @@ export function useBrowserVisionSession(
           };
         }
       }
+
+      const cnnShadow = cnnRef.current?.update(video, faceDetected ? faceLms : null, earMean, settingsRef.current.earThreshold, tFrameStart) ?? null;
 
       // Calibration update
       const calFinished = calibrator.update(elapsedSec, headPoseFull, faceDetected);
@@ -545,7 +591,7 @@ export function useBrowserVisionSession(
           mar: faceDetected && marVal !== null ? Number(marVal.toFixed(4)) : null,
           head_pose: headPose,
           perclos: riskRes.perclos,
-          cnn_shadow: null, // Explicitly unavailable in public browser mode (RT-BENE CC BY-NC-SA 4.0)
+          cnn_shadow: cnnShadow, // Observational only; never passed into the risk engine.
         };
 
         setTelemetry(payload);
@@ -594,13 +640,19 @@ export function useBrowserVisionSession(
       }
     }
 
+    if (clipUrlRef.current && video?.ended) {
+      playbackTimeRef.current = video.currentTime;
+      void stopBrowserSession();
+      return;
+    }
     if (isRunningRef.current) {
       rafRef.current = requestAnimationFrame(processFrameLoop);
     }
-  }, []);
+  }, [stopBrowserSession]);
 
-  const startBrowserSession = useCallback(async () => {
-    if (isRunningRef.current) return;
+  const startBrowserSession = useCallback(async (clip?: BrowserClip) => {
+    if (isRunningRef.current || startingRef.current) return;
+    startingRef.current = true;
     setActionLoading(true);
     setErrorMessage(null);
     setLatestAlert(null);
@@ -610,27 +662,29 @@ export function useBrowserVisionSession(
     setTelemetry(null);
 
     try {
-      if (typeof window !== 'undefined' && !window.isSecureContext) {
+      if (!clip && typeof window !== 'undefined' && !window.isSecureContext) {
         throw new Error('Webcam access requires HTTPS or localhost.');
       }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!clip && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) {
         throw new Error('This browser does not support getUserMedia webcam streaming.');
       }
 
       setModelLoading(true);
-      const [{ landmarker, delegate }, mediaStream] = await Promise.all([
-        getOrCreateFaceLandmarker(),
-        navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-          audio: false,
-        }),
-      ]);
+      const { landmarker, delegate } = await getOrCreateFaceLandmarker();
+      const mediaStream = clip ? null : await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: false,
+      });
       setModelLoading(false);
       setDelegateType(delegate);
 
       landmarkerRef.current = landmarker;
       streamRef.current = mediaStream;
       setMediaStreamState(mediaStream);
+      playbackTimeRef.current = 0;
+      const url = clip ? (typeof clip.media === 'string' ? clip.media : URL.createObjectURL(clip.media)) : null;
+      clipUrlRef.current = url;
+      setVideoUrl(url);
 
       const s = settingsRef.current;
       engineRef.current = new TemporalRiskEngine({
@@ -682,6 +736,12 @@ export function useBrowserVisionSession(
 
       activeSessionIdRef.current = newSessionId;
       isRunningRef.current = true;
+      if (browserEyeModelUrl) {
+        void BrowserEyeClassifier.create(browserEyeModelUrl).then(cnn => {
+          if (activeSessionIdRef.current === newSessionId && isRunningRef.current) cnnRef.current = cnn;
+          else void cnn.dispose().catch(() => {});
+        }).catch(error => console.warn('Optional shadow model unavailable:', error));
+      }
       setIsCalibrating(s.enableCalibration);
 
       setSession({
@@ -695,36 +755,20 @@ export function useBrowserVisionSession(
         smoothed_ear: null,
         smoothed_mar: null,
         perclos: null,
-        source: 'browser_webcam',
-        is_webcam: true,
+        source: clip ? clip.label : 'browser_webcam',
+        is_webcam: !clip,
         error_message: null,
       });
 
-      await recordBrowserSessionStart(newSessionId, startEpochSec);
+      await recordBrowserSessionStart(newSessionId, startEpochSec, clip?.label, !clip);
 
-      // Attach stream to <video> cleanly (React will mount videoRef once session.is_active is true, or already mounted)
-      const attachStream = async () => {
-        const videoEl = videoRef.current;
-        if (!videoEl || !streamRef.current) return;
-        videoEl.srcObject = streamRef.current;
-        try {
-          await videoEl.play();
-        } catch {
-          // Autoplay gesture usually satisfied by Start button click
-        }
-      };
-      requestAnimationFrame(() => {
-        void attachStream();
-        if (isRunningRef.current) {
-          rafRef.current = requestAnimationFrame(processFrameLoop);
-        }
-      });
+      if (isRunningRef.current) rafRef.current = requestAnimationFrame(processFrameLoop);
     } catch (err) {
       setModelLoading(false);
       isRunningRef.current = false;
       activeSessionIdRef.current = null;
       releaseCamera();
-      const friendly = formatCameraError(err);
+      const friendly = clip ? (err instanceof Error ? err.message : 'Unable to initialize video analysis.') : formatCameraError(err);
       setErrorMessage(friendly);
       setSession({
         session_id: null,
@@ -737,11 +781,12 @@ export function useBrowserVisionSession(
         smoothed_ear: null,
         smoothed_mar: null,
         perclos: null,
-        source: 'browser_webcam',
-        is_webcam: true,
+        source: clip ? clip.label : 'browser_webcam',
+        is_webcam: !clip,
         error_message: friendly,
       });
     } finally {
+      startingRef.current = false;
       setActionLoading(false);
     }
   }, [processFrameLoop, releaseCamera]);
@@ -776,6 +821,9 @@ export function useBrowserVisionSession(
     session,
     telemetryHook,
     mediaStream: mediaStreamState,
+    videoUrl,
+    playbackTimeRef,
+    failVideo,
     videoRef,
     canvasRef,
     showOverlay,

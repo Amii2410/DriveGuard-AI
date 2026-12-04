@@ -42,6 +42,10 @@ interface DashboardViewProps {
   onSelectSource: (src: string | number) => void;
   onSwitchToDemo?: () => void;
   browserStream?: MediaStream | null;
+  browserVideoUrl?: string | null;
+  browserPlaybackTimeRef?: React.MutableRefObject<number>;
+  onBrowserVideoError?: () => void;
+  browserDemoAvailable?: boolean;
   browserVideoRef?: React.RefObject<HTMLVideoElement>;
   browserCanvasRef?: React.RefObject<HTMLCanvasElement>;
   browserOverlay?: boolean;
@@ -62,6 +66,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectSource,
   onSwitchToDemo,
   browserStream,
+  browserVideoUrl,
+  browserPlaybackTimeRef,
+  onBrowserVideoError,
+  browserDemoAvailable,
   browserVideoRef,
   browserCanvasRef,
   browserOverlay,
@@ -129,7 +137,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeSourceLabel = isDemoMode
     ? 'YawDD Recorded Archive'
     : isBrowserMode
-    ? `Browser Webcam${browserDelegate ? ` (${browserDelegate})` : ''}`
+    ? `Browser ${INGESTION_SOURCES.find((s) => s.id === selectedSource)?.shortLabel ?? 'Webcam'}${browserDelegate ? ` (${browserDelegate})` : ''}`
     : isActive
     ? session?.is_webcam
       ? 'Webcam · Device 0'
@@ -146,21 +154,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               DriveGuard Cockpit
             </h1>
             <RiskBadge level={authoritativeRisk} size="sm" />
-            <span
-              className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full ring-1 ${
-                isBrowserMode
-                  ? 'bg-teal-500/12 text-teal-200 ring-teal-400/30'
-                  : isDemoMode
-                  ? 'bg-violet-500/12 text-violet-200 ring-violet-400/30'
-                  : 'bg-cyan-500/12 text-cyan-200 ring-cyan-400/30'
-              }`}
-            >
-              {isBrowserMode
-                ? 'Browser AI · On-Device WASM'
-                : isDemoMode
-                ? 'Recorded Evaluation Archive'
-                : 'Local Python Edge'}
-            </span>
             {!isBrowserMode && isActive && (isStale || wsState === 'ERROR') && (
               <button
                 type="button"
@@ -173,51 +166,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <p className="text-xs sm:text-sm text-slate-400">
             {isBrowserMode
-              ? 'On-device MediaPipe Face Landmarker WASM + deterministic TemporalRiskEngine running privately inside your browser.'
+              ? 'Edge AI driver monitoring · Live facial landmarks, real-time vigilance & private on-device processing.'
               : 'Edge AI driver monitoring · MediaPipe FaceMesh landmarks, deterministic temporal safety rules & Shadow CNN audit.'}
           </p>
         </div>
 
         {/* Source Picker + Audio + Single Primary Monitoring Action */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {isBrowserMode ? (
-            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#060a14]/90 ring-1 ring-white/[0.07] text-xs text-teal-200 font-medium">
-              <Camera className="w-3.5 h-3.5 text-teal-400" />
-              <span>Browser Webcam</span>
+          {!isDemoMode && (
+            <div
+              role="group"
+              aria-label="Video Source Selection"
+              className="flex items-center bg-[#060a14]/90 p-1 rounded-xl ring-1 ring-white/[0.07] overflow-x-auto max-w-full"
+            >
+              {INGESTION_SOURCES.map((src) => {
+                const selected = selectedSource === src.id;
+                return (
+                  <button
+                    key={String(src.id)}
+                    type="button"
+                    disabled={isActive || actionLoading}
+                    onClick={() => onSelectSource(src.id)}
+                    title={isBrowserMode && !src.isWebcam ? `${src.shortLabel} · Run private video analysis` : src.label}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap dg-btn-press dg-focus cursor-pointer disabled:cursor-not-allowed ${
+                      selected
+                        ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45 shadow-sm'
+                        : 'text-slate-400 hover:text-slate-100 disabled:opacity-50'
+                    }`}
+                  >
+                    {src.isWebcam ? <Camera className="w-3.5 h-3.5" /> : <Film className="w-3.5 h-3.5" />}
+                    <span>{src.shortLabel}</span>
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            !isDemoMode && (
-              <div
-                role="group"
-                aria-label="Video Source Selection"
-                className="flex items-center bg-[#060a14]/90 p-1 rounded-xl ring-1 ring-white/[0.07] overflow-x-auto max-w-full"
-              >
-                {INGESTION_SOURCES.map((src) => {
-                  const selected = selectedSource === src.id;
-                  return (
-                    <button
-                      key={String(src.id)}
-                      type="button"
-                      disabled={isActive}
-                      onClick={() => onSelectSource(src.id)}
-                      title={src.label}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap dg-btn-press dg-focus cursor-pointer disabled:cursor-not-allowed ${
-                        selected
-                          ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45 shadow-sm'
-                          : 'text-slate-400 hover:text-slate-100 disabled:opacity-50'
-                      }`}
-                    >
-                      {src.isWebcam ? (
-                        <Camera className="w-3.5 h-3.5" />
-                      ) : (
-                        <Film className="w-3.5 h-3.5" />
-                      )}
-                      <span>{src.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )
           )}
 
           <button
@@ -252,8 +234,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ? 'Archive Mode Active'
                   : actionLoading
                   ? 'Starting...'
-                  : isBrowserMode
-                  ? 'Start Webcam AI'
                   : 'Start Monitoring'}
               </span>
             </button>
@@ -351,7 +331,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="min-w-0">
             <span className="text-xs font-medium text-slate-400 block">
-              {isBrowserMode ? 'Inference Engine' : 'Telemetry Stream'}
+              Telemetry Stream
             </span>
             <span
               className={`text-xl sm:text-2xl font-bold mt-0.5 block ${
@@ -408,12 +388,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onSelectSource={onSelectSource}
               onStartSession={onStartSession}
               onStopSession={onStopSession}
+              actionLoading={actionLoading}
               onSwitchToDemo={onSwitchToDemo}
               isCalibrating={isCalibrating}
               faceLost={faceLost}
               isTelemetryFresh={isTelemetryFresh}
               fpsDisplay={fpsVal}
               browserStream={browserStream}
+              browserVideoUrl={browserVideoUrl}
+              browserPlaybackTimeRef={browserPlaybackTimeRef}
+              onBrowserVideoError={onBrowserVideoError}
+              browserDemoAvailable={browserDemoAvailable}
               browserVideoRef={browserVideoRef}
               browserCanvasRef={browserCanvasRef}
               browserOverlay={browserOverlay}
@@ -455,7 +440,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {!isActive ? (
               <p className="text-xs text-slate-400 leading-relaxed">
                 {isBrowserMode
-                  ? 'Browser AI is in standby. Click Start Webcam AI to launch private on-device drowsiness & distraction monitoring.'
+                  ? 'Browser AI is in standby. Click Start Monitoring to run private on-device vigilance monitoring.'
                   : 'Session is in standby. Start webcam or recorded-video monitoring to evaluate continuous risk transitions.'}
               </p>
             ) : !isTelemetryFresh ? (
@@ -477,7 +462,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </p>
             ) : (
               <p className="text-xs text-emerald-300/90 leading-relaxed">
-                All vigilance indicators are operating within safe thresholds.
+                No configured risk threshold is currently exceeded.
               </p>
             )}
           </div>
@@ -509,6 +494,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Prominent 6 Real-Time Interactive Telemetry Graphs */}
       <div className="animate-dg-enter pt-1" style={{ animationDelay: '220ms' }}>
         <LiveTelemetryGraphs
+          runtimeMode={runtimeMode}
           history={history}
           isActive={isActive}
           isTelemetryFresh={isTelemetryFresh}

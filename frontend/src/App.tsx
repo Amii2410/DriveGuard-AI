@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   AppRuntimeMode,
   BrowserDetectorSettings,
@@ -16,8 +16,20 @@ import { SettingsView } from './components/views/SettingsView';
 import { useLiveTelemetry } from './hooks/useLiveTelemetry';
 import { useBrowserVisionSession } from './hooks/useBrowserVisionSession';
 import { AlertTriangle, ShieldAlert, X, Info, Cpu } from 'lucide-react';
-import { formatReasonMeta } from './utils/riskLabels';
+import { formatReasonMeta, INGESTION_SOURCES } from './utils/riskLabels';
+import { alertAudio } from './utils/alertAudio';
+import localDemoUrls from 'virtual:driveguard-local-demos';
 import { DEMO_ARCHIVE_NOTICE } from './data/recordedEvaluationDemo';
+
+// Optional original/permission-cleared demonstration clips, bundled at build time.
+const bundledClips = import.meta.glob<string>('./assets/demos/*.mp4', { eager: true, query: '?url', import: 'default' });
+function clipLabel(source: string | number) {
+  return INGESTION_SOURCES.find((item) => item.id === source)?.shortLabel ?? 'Recorded Clip';
+}
+function demoUrl(source: string | number) {
+  const stem = ({ 'Normal Clip': 'normal', 'Yawning Clip': 'yawning', 'Talking Clip': 'talking' } as Record<string, string>)[clipLabel(source)];
+  return bundledClips[`./assets/demos/${stem}.mp4`] ?? localDemoUrls[stem];
+}
 
 const SETTINGS_STORAGE_KEY = 'driveguard_browser_settings_v1';
 
@@ -37,12 +49,7 @@ function getInitialRuntimeMode(): AppRuntimeMode {
   if (explicitMode === 'browser' || explicitMode === 'local_backend' || explicitMode === 'recorded_demo') {
     return explicitMode;
   }
-  const isLocalHost =
-    typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
-  if (isLocalHost) {
-    return 'local_backend';
-  }
-  // Default public Vercel deployments directly to functional Browser AI mode
+  // Browser AI works even without a local Python process.
   return 'browser';
 }
 
@@ -60,6 +67,9 @@ export const App: React.FC = () => {
   const [localActionLoading, setLocalActionLoading] = useState<boolean>(false);
   const [localErrorMessage, setLocalErrorMessage] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<string | number>(0);
+  const filePickerRef = useRef<HTMLInputElement>(null);
+  const pendingClipRef = useRef<string | number>(0);
+  const [archiveSource, setArchiveSource] = useState<string | null>(null);
 
   const checkHealth = useCallback(async () => {
     if (runtimeMode !== 'local_backend') {
@@ -176,13 +186,25 @@ export const App: React.FC = () => {
 
   const handleStartSession = useCallback(
     async (sourceOverride?: string | number) => {
+      if (activeTelemetryHook.audioEnabled) alertAudio.unlock();
       if (runtimeMode === 'browser') {
-        await browserVision.startBrowserSession();
+        const source = sourceOverride ?? selectedSource;
+        if (source === 0) {
+          await browserVision.startBrowserSession();
+        } else {
+          const url = demoUrl(source);
+          if (url) {
+            await browserVision.startBrowserSession({ label: clipLabel(source) + ' · Demo video', media: url });
+          } else {
+            pendingClipRef.current = source;
+            filePickerRef.current?.click();
+          }
+        }
       } else if (runtimeMode === 'local_backend') {
         await handleLocalStartSession(sourceOverride);
       }
     },
-    [runtimeMode, browserVision, handleLocalStartSession]
+    [runtimeMode, browserVision, handleLocalStartSession, activeTelemetryHook.audioEnabled, selectedSource]
   );
 
   const handleStopSession = useCallback(async () => {
@@ -206,6 +228,21 @@ export const App: React.FC = () => {
     [runtimeMode, browserVision, localSession?.is_active, handleLocalStopSession]
   );
 
+  // All four sources use the same cockpit; benchmark analytics remain separate.
+  const navigateTo = (tab: NavTab) => {
+    setArchiveSource(null);
+    setActiveTab(tab);
+  };
+  const selectSource = (source: string | number) => {
+    if (activeSession?.is_active || activeActionLoading) return;
+    setSelectedSource(source);
+  };
+  const openArchive = () => {
+    setArchiveSource('');
+    setActiveTab('analytics');
+  };
+  const cockpitSource = selectedSource;
+
   const activeTransition =
     activeSession?.is_active &&
     !activeTelemetryHook.isStale &&
@@ -216,6 +253,20 @@ export const App: React.FC = () => {
 
   return (
     <div className="relative min-h-screen bg-[#040712] text-slate-100 flex flex-col md:flex-row font-sans selection:bg-teal-500/30 selection:text-teal-200 overflow-x-hidden">
+      <input
+        ref={filePickerRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime"
+        hidden
+        aria-label="Choose a private demo video"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!file || runtimeMode !== 'browser') return;
+          if (activeTelemetryHook.audioEnabled) alertAudio.unlock();
+          void browserVision.startBrowserSession({ label: clipLabel(pendingClipRef.current) + ' · Private video', media: file });
+        }}
+      />
       {/* Subtle Ambient Background Gradients */}
       <div
         aria-hidden="true"
@@ -228,7 +279,7 @@ export const App: React.FC = () => {
 
       <Sidebar
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={navigateTo}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         runtimeMode={runtimeMode}
@@ -236,7 +287,7 @@ export const App: React.FC = () => {
         health={health}
         healthLoading={healthLoading}
         healthError={healthError}
-        isSessionActive={activeSession?.is_active ?? false}
+        isSessionActive={Boolean(activeSession?.is_active || activeActionLoading)}
         wsState={activeTelemetryHook.wsState}
       />
 
@@ -357,12 +408,16 @@ export const App: React.FC = () => {
                 onStartSession={handleStartSession}
                 onStopSession={handleStopSession}
                 actionLoading={activeActionLoading}
-                onNavigateToLive={() => setActiveTab('live')}
+                onNavigateToLive={() => navigateTo('live')}
                 telemetryHook={activeTelemetryHook}
-                selectedSource={selectedSource}
-                onSelectSource={setSelectedSource}
-                onSwitchToDemo={() => handleRuntimeModeChange('recorded_demo')}
+                selectedSource={cockpitSource}
+                onSelectSource={selectSource}
+                onSwitchToDemo={openArchive}
                 browserStream={browserVision.mediaStream}
+                browserVideoUrl={browserVision.videoUrl}
+                browserPlaybackTimeRef={browserVision.playbackTimeRef}
+                onBrowserVideoError={browserVision.failVideo}
+                browserDemoAvailable={Boolean(demoUrl(cockpitSource))}
                 browserVideoRef={browserVision.videoRef}
                 browserCanvasRef={browserVision.canvasRef}
                 browserOverlay={browserVision.showOverlay}
@@ -381,10 +436,14 @@ export const App: React.FC = () => {
                 onStopSession={handleStopSession}
                 actionLoading={activeActionLoading}
                 telemetryHook={activeTelemetryHook}
-                selectedSource={selectedSource}
-                onSelectSource={setSelectedSource}
-                onSwitchToDemo={() => handleRuntimeModeChange('recorded_demo')}
+                selectedSource={cockpitSource}
+                onSelectSource={selectSource}
+                onSwitchToDemo={openArchive}
                 browserStream={browserVision.mediaStream}
+                browserVideoUrl={browserVision.videoUrl}
+                browserPlaybackTimeRef={browserVision.playbackTimeRef}
+                onBrowserVideoError={browserVision.failVideo}
+                browserDemoAvailable={Boolean(demoUrl(cockpitSource))}
                 browserVideoRef={browserVision.videoRef}
                 browserCanvasRef={browserVision.canvasRef}
                 browserOverlay={browserVision.showOverlay}
@@ -395,7 +454,7 @@ export const App: React.FC = () => {
               />
             )}
 
-            {activeTab === 'analytics' && <AnalyticsView runtimeMode={runtimeMode} />}
+            {activeTab === 'analytics' && <AnalyticsView runtimeMode={runtimeMode} archiveSource={archiveSource} />}
 
             {activeTab === 'settings' && (
               <SettingsView

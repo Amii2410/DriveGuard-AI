@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, Smile, Activity, Compass, Gauge, ShieldAlert, Clock } from 'lucide-react';
-import { TelemetryPoint, RiskLevel } from '../../types';
+import { TelemetryPoint, RiskLevel, AppRuntimeMode } from '../../types';
 import { SparklineChart } from './SparklineChart';
 import { HeadPoseTimelineChart } from './HeadPoseTimelineChart';
 import { RiskTimelineChart } from './RiskTimelineChart';
 
 interface LiveTelemetryGraphsProps {
+  runtimeMode?: AppRuntimeMode;
   history: TelemetryPoint[];
   isActive: boolean;
   isTelemetryFresh: boolean;
@@ -26,6 +27,7 @@ const TIME_RANGES: { id: number | null; label: string }[] = [
 ];
 
 export const LiveTelemetryGraphs: React.FC<LiveTelemetryGraphsProps> = ({
+  runtimeMode = 'local_backend',
   history,
   isActive,
   isTelemetryFresh,
@@ -61,7 +63,7 @@ export const LiveTelemetryGraphs: React.FC<LiveTelemetryGraphsProps> = ({
             Real-Time Biometric & Risk Telemetry
           </h2>
           <p className="text-xs text-slate-400">
-            Interactive WebSocket telemetry streams with clinical & fatigue thresholds
+            {runtimeMode === 'browser' ? 'Interactive on-device telemetry with vigilance thresholds' : 'Interactive WebSocket telemetry with vigilance thresholds'}
           </p>
         </div>
 

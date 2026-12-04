@@ -23,6 +23,10 @@ interface LiveMonitoringViewProps {
   onSelectSource: (src: string | number) => void;
   onSwitchToDemo?: () => void;
   browserStream?: MediaStream | null;
+  browserVideoUrl?: string | null;
+  browserPlaybackTimeRef?: React.MutableRefObject<number>;
+  onBrowserVideoError?: () => void;
+  browserDemoAvailable?: boolean;
   browserVideoRef?: React.RefObject<HTMLVideoElement>;
   browserCanvasRef?: React.RefObject<HTMLCanvasElement>;
   browserOverlay?: boolean;
@@ -43,6 +47,10 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   onSelectSource,
   onSwitchToDemo,
   browserStream,
+  browserVideoUrl,
+  browserPlaybackTimeRef,
+  onBrowserVideoError,
+  browserDemoAvailable,
   browserVideoRef,
   browserCanvasRef,
   browserOverlay,
@@ -147,7 +155,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!isBrowserMode && !isDemoMode && (
+          {!isDemoMode && (
             <div
               role="group"
               aria-label="Stream source"
@@ -159,8 +167,9 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                   <button
                     key={String(src.id)}
                     type="button"
-                    disabled={isActive}
+                    disabled={isActive || actionLoading}
                     onClick={() => onSelectSource(src.id)}
+                    title={isBrowserMode && !src.isWebcam ? `${src.shortLabel} · Run private video analysis` : src.label}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium dg-focus cursor-pointer disabled:cursor-not-allowed ${
                       selected
                         ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/45'
@@ -201,8 +210,6 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                   ? 'Archive Mode'
                   : actionLoading
                   ? 'Starting...'
-                  : isBrowserMode
-                  ? 'Start Webcam AI'
                   : 'Start Monitoring'}
               </span>
             </button>
@@ -235,6 +242,10 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             isTelemetryFresh={isTelemetryFresh}
             fpsDisplay={fpsDisplay}
             browserStream={browserStream}
+              browserVideoUrl={browserVideoUrl}
+              browserPlaybackTimeRef={browserPlaybackTimeRef}
+              onBrowserVideoError={onBrowserVideoError}
+              browserDemoAvailable={browserDemoAvailable}
             browserVideoRef={browserVideoRef}
             browserCanvasRef={browserCanvasRef}
             browserOverlay={browserOverlay}
@@ -318,6 +329,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
       </div>
 
       <LiveTelemetryGraphs
+        runtimeMode={runtimeMode}
         history={history}
         isActive={isActive}
         isTelemetryFresh={isTelemetryFresh}

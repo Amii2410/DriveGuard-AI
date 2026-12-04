@@ -22,11 +22,11 @@ DriveGuard AI supports **three cleanly separated execution modes** from one unif
 
 | Mode | Where It Runs | Key Capabilities |
 | :--- | :--- | :--- |
-| **Browser AI *(Default Public Mode)*** | Visitor's Browser (WebAssembly / WebGL) | Live `getUserMedia` webcam monitoring via **MediaPipe Tasks Vision Face Landmarker**, TypeScript **EAR / MAR / 10s PERCLOS / 3D Head Pose / 3s Calibration / TemporalRiskEngine**, interactive live charts, Web Audio chimes, and local **IndexedDB** session analytics. Zero server uploads. |
+| **Browser AI *(Default Mode)*** | Visitor's Browser (WebAssembly / WebGL) | Live webcam and recorded video monitoring via **MediaPipe Tasks Vision Face Landmarker**, TypeScript **EAR / MAR / 10s PERCLOS / 3D Head Pose / 3s Calibration / TemporalRiskEngine**, interactive live charts, Web Audio chimes, and local **IndexedDB** session analytics. Zero server uploads. |
 | **Local Python Edge Engine** | `127.0.0.1:8000` (FastAPI + PyTorch) | Full Python pipeline (`FaceMesh`, OpenCV `SOLVEPNP_SQPNP`, MJPEG stream, WebSocket telemetry), recorded YawDD benchmark playback, SQLite `WAL` persistence, and **DriveEyeNet CNN Shadow Mode** (`best_model.pt`). |
 | **Recorded Evaluation Archive** | Static Browser Data | Inspect genuine recorded evaluation aggregates and transition logs from our YawDD benchmark ([temporal evaluation](reports/yawdd_temporal_evaluation.json)) without fabricating live camera telemetry. |
 
-> **Browser Shadow CNN Notice:** Public Browser AI omits `DriveEyeNet` weights (`best_model.pt`) because the model was trained on **RT-BENE (CC BY-NC-SA 4.0)**, whose NonCommercial ShareAlike license cannot be bundled inside an MIT/Vercel public web bundle. Geometric `TemporalRiskEngine` monitoring remains 100% active in Browser AI, while `DriveEyeNet Shadow Mode` runs in Local Python mode.
+> **Browser Shadow CNN Notice:** Browser AI uses geometric `TemporalRiskEngine` monitoring by default. Optional ONNX DriveEyeNet inference is passive only; the original PyTorch checkpoint stays private. RT-BENE has a CC BY-NC-SA 4.0 license, so evaluate the rights and applicable terms separately before publishing derived weights. The MIT source license does not override third-party asset licenses.
 
 ---
 
@@ -94,6 +94,15 @@ All benchmark reports are stored under `reports/`:
 ## Local Installation & Running
 
 ### Frontend Only (Browser AI Mode)
+
+The browser cockpit supports webcam, Normal Clip, Yawning Clip, and Talking Clip. When an approved demo is unavailable, Start Monitoring opens a local MP4/WebM picker; the selected file stays on the visitor's device and is analyzed by the same browser engine. To make one-click demos available to every visitor, add your own or permission-cleared `normal.mp4`, `yawning.mp4`, and `talking.mp4` under `frontend/src/assets/demos/` before building. Video files are ignored by Git by default; explicitly stage only those three approved assets if publishing them. Do not publish restricted dataset footage. Python is optional for Browser AI; Local Python mode still provides the original local benchmark files and CNN.
+
+**Public one-click demos:** With three independently permission-cleared recordings, run `python scripts/prepare_public_browser_demos.py --normal path/to/normal.mp4 --yawning path/to/yawning.mp4 --talking path/to/talking.mp4 --confirm-public-permission`. The script converts and strips audio/metadata; review the outputs before explicitly staging them. Public clips are illustrative demo recordings, not YawDD benchmark ground truth.
+
+**Optional private browser CNN:** Install `onnx` and `onnxruntime` into your existing Python environment, then run `python scripts/export_browser_eye_model.py`. The script checks PyTorch/ONNX logit parity and saves an ignored checkpoint. Restart Vite to use it. Browser preprocessing is approximate and runtime validation on real footage is still necessary. Local Python continues to use its original trained model. A separately cleared, compatible ONNX model may be placed at `frontend/src/assets/models/drive_eye_net.onnx` for a public build only after rights verification.
+
+**Private local demo playback (no Python server):** run `python scripts/prepare_local_browser_demos.py` once from the repository root (requires FFmpeg or `imageio-ffmpeg`). Restart Vite. The original local YawDD videos are converted under ignored `data/raw/yawdd/browser_demos/` and are automatically available only in the loopback development server. These files are not bundled in a production build. Publish only independently permission-cleared videos via the approved asset directory above.
+
 ```bash
 git clone https://github.com/Amii2410/DriveGuard-AI.git
 cd DriveGuard-AI/frontend

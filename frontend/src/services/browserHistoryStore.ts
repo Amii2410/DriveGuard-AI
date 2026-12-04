@@ -81,7 +81,9 @@ async function getTransitionsForSession(sessionId: string): Promise<SessionTrans
 
 export async function recordBrowserSessionStart(
   sessionId: string,
-  startTimeEpochSec: number
+  startTimeEpochSec: number,
+  source = 'browser_webcam',
+  isWebcam = true
 ): Promise<void> {
   try {
     const db = await openDb();
@@ -95,7 +97,7 @@ export async function recordBrowserSessionStart(
         frames_processed: 0,
         effective_fps: 0,
         status: 'RUNNING',
-        source: 'browser_webcam',
+        source,
         warning_count: 0,
         high_risk_count: 0,
         avg_ear: null,
@@ -105,7 +107,7 @@ export async function recordBrowserSessionStart(
         normal_seconds: 0,
         warning_seconds: 0,
         high_risk_seconds: 0,
-        is_webcam: true,
+        is_webcam: isWebcam,
         is_short_probe: false,
         created_at: new Date(startTimeEpochSec * 1000).toISOString(),
       };
@@ -165,7 +167,6 @@ export async function recordBrowserSessionEnd(
         const merged: HistoricSessionRecord = {
           ...existing,
           ...update,
-          is_webcam: true,
           is_short_probe:
             (update.duration_seconds ?? existing.duration_seconds) < 1.0 &&
             (update.frames_processed ?? existing.frames_processed) <= 30,

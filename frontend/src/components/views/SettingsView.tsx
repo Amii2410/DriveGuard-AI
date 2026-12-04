@@ -284,7 +284,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="p-3.5 rounded-xl bg-[#070b15]/85 ring-1 ring-white/[0.05] flex items-start gap-2.5 text-xs text-slate-400">
             <Info className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
             <span>
-              DriveEyeNet Shadow CNN (`best_model.pt`), OpenCV DirectShow Device 0 capture, and SQLite persistence run exclusively in the Local Python Engine. Public Browser AI omits RT-BENE CC BY-NC-SA 4.0 weights and uses browser `getUserMedia` + IndexedDB.
+              Local Python uses the original DriveEyeNet checkpoint, OpenCV camera capture, and SQLite. Browser AI uses getUserMedia and IndexedDB; an optional compatible ONNX model can enable passive CNN diagnostics. No private model is automatically published.
             </span>
           </div>
 

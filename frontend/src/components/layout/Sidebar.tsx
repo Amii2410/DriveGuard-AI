@@ -7,9 +7,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
-  Cpu,
-  Server,
-  Archive,
 } from 'lucide-react';
 import { AppRuntimeMode, NavTab, HealthResponse, WsConnectionState } from '../../types';
 import { DriveGuardLogo } from '../common/Logo';
@@ -51,17 +48,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'live', label: 'Live Monitoring', icon: Video, hint: 'Focused stream & telemetry' },
     { id: 'analytics', label: 'Analytics', icon: BarChart3, hint: 'Session history & charts' },
     { id: 'settings', label: 'Settings', icon: Settings, hint: 'Thresholds & engine config' },
-  ];
-
-  const modeOptions: {
-    id: AppRuntimeMode;
-    label: string;
-    short: string;
-    icon: React.FC<{ className?: string }>;
-  }[] = [
-    { id: 'browser', label: 'Browser AI', short: 'WASM', icon: Cpu },
-    { id: 'local_backend', label: 'Local Python', short: 'API', icon: Server },
-    { id: 'recorded_demo', label: 'Eval Archive', short: 'Demo', icon: Archive },
   ];
 
   const statusDotColor =
@@ -179,47 +165,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </nav>
 
-        {/* Runtime Mode Switcher */}
-        <div className="px-3 pb-2 space-y-1.5">
-          {!collapsed && (
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 px-1 block">
-              Execution Engine
-            </span>
-          )}
-          <div className="space-y-1">
-            {modeOptions.map((m) => {
-              const Icon = m.icon;
-              const selected = runtimeMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={isSessionActive && !selected}
-                  onClick={() => onRuntimeModeChange(m.id)}
-                  title={
-                    isSessionActive && !selected
-                      ? 'Stop active session before switching engine mode'
-                      : m.label
-                  }
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium dg-focus transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                    selected
-                      ? m.id === 'recorded_demo'
-                        ? 'bg-violet-500/18 text-violet-200 ring-1 ring-violet-400/40'
-                        : 'bg-teal-500/16 text-teal-200 ring-1 ring-teal-400/40'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
-                  } ${collapsed ? 'justify-center px-0' : ''}`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  {!collapsed && (
-                    <>
-                      <span className="truncate">{m.label}</span>
-                      <span className="ml-auto text-[10px] opacity-70">{m.short}</span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {/* Compact engine control keeps the original four-link sidebar. */}
+        <div className="px-3 pb-2">
+          <label className="sr-only" htmlFor="desktop-engine-mode">Execution Engine</label>
+          <select
+            id="desktop-engine-mode"
+            disabled={isSessionActive}
+            value={runtimeMode}
+            onChange={(e) => onRuntimeModeChange(e.target.value as AppRuntimeMode)}
+            title="Execution Engine"
+            className={`w-full rounded-lg bg-[#0c1322] text-teal-200 ring-1 ring-white/10 dg-focus text-xs disabled:opacity-45 ${collapsed ? 'px-1 py-2' : 'px-3 py-2'}`}
+          >
+            <option value="browser">{collapsed ? 'Web' : 'Browser AI'}</option>
+            <option value="local_backend">{collapsed ? 'API' : 'Local Python'}</option>
+            <option value="recorded_demo">{collapsed ? 'Eval' : 'Eval Archive'}</option>
+          </select>
         </div>
 
         {/* System Status Footer */}

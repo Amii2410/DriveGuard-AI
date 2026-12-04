@@ -8,7 +8,7 @@ import {
 } from '../types';
 
 export const DEMO_ARCHIVE_NOTICE =
-  'Public Evaluation Demo Mode · Displaying genuine recorded aggregate metrics from YawDD (Abtahi et al., ACM MMSys 2014; reports/yawdd_temporal_evaluation.json). No video frames are redistributed; live webcam & Edge CV inference require running FastAPI locally.';
+  'Public Evaluation Demo Mode · Displaying genuine recorded aggregate metrics from YawDD (Abtahi et al., ACM MMSys 2014; reports/yawdd_temporal_evaluation.json). No video frames are redistributed; Live webcam monitoring is available in Browser AI; original benchmark video playback requires the local Python backend and dataset.';
 
 const DEMO_BASE_EPOCH = 1761584564; // 2026-10-27T17:02:44Z (report generation epoch)
 

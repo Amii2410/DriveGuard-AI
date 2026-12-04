@@ -74,11 +74,12 @@ function escapeCsvCell(value: unknown): string {
 
 interface AnalyticsViewProps {
   runtimeMode?: AppRuntimeMode;
+  archiveSource?: string | null;
 }
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ runtimeMode = 'browser' }) => {
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ runtimeMode = 'browser', archiveSource = null }) => {
   const defaultStore: AnalyticsSourceStore =
-    runtimeMode === 'local_backend'
+    archiveSource !== null ? 'recorded_archive' : runtimeMode === 'local_backend'
       ? 'local_sqlite'
       : runtimeMode === 'recorded_demo'
       ? 'recorded_archive'
@@ -90,13 +91,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ runtimeMode = 'bro
 
   useEffect(() => {
     setAnalyticsStore(
-      runtimeMode === 'local_backend'
+      archiveSource !== null ? 'recorded_archive' : runtimeMode === 'local_backend'
         ? 'local_sqlite'
         : runtimeMode === 'recorded_demo'
         ? 'recorded_archive'
         : 'browser_idb'
     );
-  }, [runtimeMode]);
+  }, [runtimeMode, archiveSource]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +113,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ runtimeMode = 'bro
   const [customEndDate, setCustomEndDate] = useState<string>('');
   const [sourceType, setSourceType] = useState<'all' | 'webcam' | 'video'>('all');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [searchText, setSearchText] = useState<string>('');
+  const [searchText, setSearchText] = useState<string>(archiveSource ?? '');
   const [excludeShortRuns, setExcludeShortRuns] = useState<boolean>(true);
   const [sortBy, setSortBy] = useState<SortField>('start_time');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -452,7 +453,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ runtimeMode = 'bro
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setAnalyticsStore(opt.id as AnalyticsSourceStore)}
+                onClick={() => {
+                  setAnalyticsStore(opt.id as AnalyticsSourceStore);
+                  setSearchText('');
+                }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium dg-focus cursor-pointer transition-colors ${
                   active
                     ? opt.id === 'recorded_archive'
