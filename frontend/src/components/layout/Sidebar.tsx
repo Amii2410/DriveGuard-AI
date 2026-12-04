@@ -1,0 +1,201 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  Video,
+  BarChart3,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Radio,
+} from 'lucide-react';
+import { NavTab, HealthResponse, WsConnectionState } from '../../types';
+import { DriveGuardLogo } from '../common/Logo';
+
+interface SidebarProps {
+  activeTab: NavTab;
+  onTabChange: (tab: NavTab) => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  health: HealthResponse | null;
+  healthLoading: boolean;
+  healthError: boolean;
+  isSessionActive: boolean;
+  wsState: WsConnectionState;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  activeTab,
+  onTabChange,
+  collapsed,
+  onToggleCollapse,
+  health,
+  healthLoading,
+  healthError,
+  isSessionActive,
+  wsState,
+}) => {
+  const navItems: {
+    id: NavTab;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    hint: string;
+  }[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, hint: 'Live cockpit overview' },
+    { id: 'live', label: 'Live Monitoring', icon: Video, hint: 'Focused stream & telemetry' },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3, hint: 'Session history & models' },
+    { id: 'settings', label: 'Settings', icon: Settings, hint: 'Thresholds & endpoints' },
+  ];
+
+  return (
+    <>
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        aria-label="Primary Navigation"
+        className={`hidden md:flex flex-col shrink-0 bg-[#070b15]/95 backdrop-blur-xl border-r border-white/[0.06] transition-[width] duration-250 ease-out ${
+          collapsed ? 'w-[76px]' : 'w-60'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="h-16 px-4 flex items-center justify-between border-b border-white/[0.06]">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <DriveGuardLogo size={34} className="shrink-0 drop-shadow-[0_0_12px_rgba(45,212,191,0.28)]" />
+            <div
+              className={`min-w-0 transition-all duration-200 ${
+                collapsed ? 'opacity-0 w-0 pointer-events-none' : 'opacity-100 w-auto'
+              }`}
+            >
+              <span className="font-bold text-sm tracking-tight text-white block truncate">
+                DriveGuard AI
+              </span>
+              <span className="text-[11px] text-teal-400/90 font-medium block truncate">
+                Vigilance OS
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] dg-btn-press dg-focus cursor-pointer"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 p-3 space-y-1.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                title={collapsed ? item.label : item.hint}
+                aria-current={isActive ? 'page' : undefined}
+                className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium dg-btn-press dg-focus cursor-pointer transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gradient-to-r from-teal-500/18 via-cyan-500/10 to-transparent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                } ${collapsed ? 'justify-center px-0' : ''}`}
+              >
+                {/* Active Accent Pill */}
+                <span
+                  className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-teal-400 transition-opacity duration-200 ${
+                    isActive ? 'opacity-100 shadow-[0_0_10px_rgba(45,212,191,0.8)]' : 'opacity-0'
+                  }`}
+                />
+                <Icon
+                  className={`w-[18px] h-[18px] shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                    isActive ? 'text-teal-400' : 'text-slate-400 group-hover:text-slate-200'
+                  }`}
+                />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+                {!collapsed && item.id === 'live' && isSessionActive && (
+                  <span className="ml-auto relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* System Status Footer */}
+        <div className="p-3 border-t border-white/[0.06]">
+          <div
+            className={`rounded-xl bg-[#0c1322]/90 p-3 flex items-center gap-2.5 ring-1 ring-white/[0.05] transition-all ${
+              collapsed ? 'justify-center p-2.5' : ''
+            }`}
+            title={
+              healthError
+                ? 'Backend unreachable at http://127.0.0.1:8000'
+                : `API Online | ${health?.engine || 'TemporalRiskEngine'}`
+            }
+          >
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              {!healthError && !healthLoading && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+              )}
+              <span
+                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                  healthError ? 'bg-rose-500' : healthLoading ? 'bg-amber-400' : 'bg-emerald-400'
+                }`}
+              />
+            </span>
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-slate-200 truncate">
+                  {healthError ? 'Backend Offline' : healthLoading ? 'Connecting...' : 'Engine Online'}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate flex items-center gap-1 mt-0.5">
+                  <Radio className="w-3 h-3 text-teal-400 shrink-0" />
+                  <span>
+                    {isSessionActive ? `WS ${wsState.toLowerCase()}` : 'Ready · Local CPU'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Top Bar Navigation */}
+      <div className="md:hidden sticky top-0 z-40 bg-[#070b15]/95 backdrop-blur-xl border-b border-white/[0.06] px-3 py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <DriveGuardLogo size={30} />
+          <span className="font-bold text-sm text-white">DriveGuard AI</span>
+        </div>
+
+        <nav className="flex items-center gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                className={`p-2 rounded-lg transition-colors dg-focus ${
+                  isActive ? 'bg-teal-500/20 text-teal-300' : 'text-slate-400 hover:text-white'
+                }`}
+                title={item.label}
+                aria-label={item.label}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </>
+  );
+};

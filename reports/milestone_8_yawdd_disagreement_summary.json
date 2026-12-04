@@ -1,0 +1,560 @@
+{
+  "audit_timestamp_utc": "2026-10-31 19:38:52 UTC",
+  "total_videos_evaluated": 3,
+  "total_frames_evaluated": 1366,
+  "overall_statistics": {
+    "total_frames": 1366,
+    "face_detected_frames": 1366,
+    "face_detected_pct": 100.0,
+    "face_missing_frames": 0,
+    "face_missing_pct": 0.0,
+    "both_eyes_visible_frames": 1366,
+    "both_eyes_visible_pct": 100.0,
+    "single_eye_visible_frames": 0,
+    "single_eye_visible_pct": 0.0,
+    "no_eyes_visible_frames": 0,
+    "no_eyes_visible_pct": 0.0,
+    "agreement_breakdown": {
+      "AGREE_OPEN": {
+        "count": 1199,
+        "pct_of_total": 87.77,
+        "pct_of_face_detected": 87.77
+      },
+      "AGREE_CLOSED": {
+        "count": 3,
+        "pct_of_total": 0.22,
+        "pct_of_face_detected": 0.22
+      },
+      "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+        "count": 124,
+        "pct_of_total": 9.08,
+        "pct_of_face_detected": 9.08
+      },
+      "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+        "count": 5,
+        "pct_of_total": 0.37,
+        "pct_of_face_detected": 0.37
+      },
+      "UNCERTAIN_CNN": {
+        "count": 35,
+        "pct_of_total": 2.56,
+        "pct_of_face_detected": 2.56
+      },
+      "NO_FACE": {
+        "count": 0,
+        "pct_of_total": 0.0
+      },
+      "PARTIAL_VISIBILITY": {
+        "count": 0,
+        "pct_of_total": 0.0
+      }
+    },
+    "total_disagreements": 129,
+    "disagreement_pct_of_total": 9.44,
+    "disagreement_pct_of_face_detected": 9.44,
+    "ear_mean_stats": {
+      "mean": 0.3437,
+      "min": 0.0289,
+      "max": 0.7283,
+      "std": 0.0982
+    },
+    "cnn_smooth_mean_stats": {
+      "mean": 0.078,
+      "min": 0.0,
+      "max": 0.8644,
+      "std": 0.1217
+    },
+    "latency_metrics": {
+      "cnn_latency_ms": {
+        "mean": 3.427,
+        "median": 2.997,
+        "p95": 5.077,
+        "p99": 10.257
+      },
+      "total_frame_latency_ms": {
+        "mean": 11.345,
+        "median": 10.482,
+        "p95": 15.798,
+        "p99": 22.158
+      }
+    }
+  },
+  "per_video_statistics": {
+    "1-FemaleNoGlasses-Normal.avi": {
+      "activity": "Normal Driving",
+      "description": "Baseline alert driving without talking or yawning.",
+      "stats": {
+        "total_frames": 419,
+        "face_detected_frames": 419,
+        "face_detected_pct": 100.0,
+        "face_missing_frames": 0,
+        "face_missing_pct": 0.0,
+        "both_eyes_visible_frames": 419,
+        "both_eyes_visible_pct": 100.0,
+        "single_eye_visible_frames": 0,
+        "single_eye_visible_pct": 0.0,
+        "no_eyes_visible_frames": 0,
+        "no_eyes_visible_pct": 0.0,
+        "agreement_breakdown": {
+          "AGREE_OPEN": {
+            "count": 387,
+            "pct_of_total": 92.36,
+            "pct_of_face_detected": 92.36
+          },
+          "AGREE_CLOSED": {
+            "count": 0,
+            "pct_of_total": 0.0,
+            "pct_of_face_detected": 0.0
+          },
+          "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+            "count": 20,
+            "pct_of_total": 4.77,
+            "pct_of_face_detected": 4.77
+          },
+          "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+            "count": 0,
+            "pct_of_total": 0.0,
+            "pct_of_face_detected": 0.0
+          },
+          "UNCERTAIN_CNN": {
+            "count": 12,
+            "pct_of_total": 2.86,
+            "pct_of_face_detected": 2.86
+          },
+          "NO_FACE": {
+            "count": 0,
+            "pct_of_total": 0.0
+          },
+          "PARTIAL_VISIBILITY": {
+            "count": 0,
+            "pct_of_total": 0.0
+          }
+        },
+        "total_disagreements": 20,
+        "disagreement_pct_of_total": 4.77,
+        "disagreement_pct_of_face_detected": 4.77,
+        "ear_mean_stats": {
+          "mean": 0.3916,
+          "min": 0.0558,
+          "max": 0.7197,
+          "std": 0.0899
+        },
+        "cnn_smooth_mean_stats": {
+          "mean": 0.0609,
+          "min": 0.0002,
+          "max": 0.5646,
+          "std": 0.1119
+        },
+        "latency_metrics": {
+          "cnn_latency_ms": {
+            "mean": 3.022,
+            "median": 2.911,
+            "p95": 3.477,
+            "p99": 4.393
+          },
+          "total_frame_latency_ms": {
+            "mean": 10.698,
+            "median": 10.408,
+            "p95": 11.96,
+            "p99": 15.468
+          }
+        }
+      }
+    },
+    "1-FemaleNoGlasses-Talking.avi": {
+      "activity": "Conversational Speech (Talking)",
+      "description": "Continuous talking causing dynamic lip and jaw movements.",
+      "stats": {
+        "total_frames": 560,
+        "face_detected_frames": 560,
+        "face_detected_pct": 100.0,
+        "face_missing_frames": 0,
+        "face_missing_pct": 0.0,
+        "both_eyes_visible_frames": 560,
+        "both_eyes_visible_pct": 100.0,
+        "single_eye_visible_frames": 0,
+        "single_eye_visible_pct": 0.0,
+        "no_eyes_visible_frames": 0,
+        "no_eyes_visible_pct": 0.0,
+        "agreement_breakdown": {
+          "AGREE_OPEN": {
+            "count": 459,
+            "pct_of_total": 81.96,
+            "pct_of_face_detected": 81.96
+          },
+          "AGREE_CLOSED": {
+            "count": 3,
+            "pct_of_total": 0.54,
+            "pct_of_face_detected": 0.54
+          },
+          "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+            "count": 71,
+            "pct_of_total": 12.68,
+            "pct_of_face_detected": 12.68
+          },
+          "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+            "count": 5,
+            "pct_of_total": 0.89,
+            "pct_of_face_detected": 0.89
+          },
+          "UNCERTAIN_CNN": {
+            "count": 22,
+            "pct_of_total": 3.93,
+            "pct_of_face_detected": 3.93
+          },
+          "NO_FACE": {
+            "count": 0,
+            "pct_of_total": 0.0
+          },
+          "PARTIAL_VISIBILITY": {
+            "count": 0,
+            "pct_of_total": 0.0
+          }
+        },
+        "total_disagreements": 76,
+        "disagreement_pct_of_total": 13.57,
+        "disagreement_pct_of_face_detected": 13.57,
+        "ear_mean_stats": {
+          "mean": 0.3142,
+          "min": 0.0427,
+          "max": 0.7283,
+          "std": 0.1047
+        },
+        "cnn_smooth_mean_stats": {
+          "mean": 0.0897,
+          "min": 0.0,
+          "max": 0.8644,
+          "std": 0.1407
+        },
+        "latency_metrics": {
+          "cnn_latency_ms": {
+            "mean": 3.25,
+            "median": 3.007,
+            "p95": 4.285,
+            "p99": 5.122
+          },
+          "total_frame_latency_ms": {
+            "mean": 10.93,
+            "median": 10.431,
+            "p95": 13.836,
+            "p99": 16.954
+          }
+        }
+      }
+    },
+    "1-FemaleNoGlasses-Yawning.avi": {
+      "activity": "Yawning Episode",
+      "description": "Normal driving leading to a wide yawn (frames 49-158) and recovery.",
+      "stats": {
+        "total_frames": 387,
+        "face_detected_frames": 387,
+        "face_detected_pct": 100.0,
+        "face_missing_frames": 0,
+        "face_missing_pct": 0.0,
+        "both_eyes_visible_frames": 387,
+        "both_eyes_visible_pct": 100.0,
+        "single_eye_visible_frames": 0,
+        "single_eye_visible_pct": 0.0,
+        "no_eyes_visible_frames": 0,
+        "no_eyes_visible_pct": 0.0,
+        "agreement_breakdown": {
+          "AGREE_OPEN": {
+            "count": 353,
+            "pct_of_total": 91.21,
+            "pct_of_face_detected": 91.21
+          },
+          "AGREE_CLOSED": {
+            "count": 0,
+            "pct_of_total": 0.0,
+            "pct_of_face_detected": 0.0
+          },
+          "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+            "count": 33,
+            "pct_of_total": 8.53,
+            "pct_of_face_detected": 8.53
+          },
+          "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+            "count": 0,
+            "pct_of_total": 0.0,
+            "pct_of_face_detected": 0.0
+          },
+          "UNCERTAIN_CNN": {
+            "count": 1,
+            "pct_of_total": 0.26,
+            "pct_of_face_detected": 0.26
+          },
+          "NO_FACE": {
+            "count": 0,
+            "pct_of_total": 0.0
+          },
+          "PARTIAL_VISIBILITY": {
+            "count": 0,
+            "pct_of_total": 0.0
+          }
+        },
+        "total_disagreements": 33,
+        "disagreement_pct_of_total": 8.53,
+        "disagreement_pct_of_face_detected": 8.53,
+        "ear_mean_stats": {
+          "mean": 0.3344,
+          "min": 0.0289,
+          "max": 0.6264,
+          "std": 0.0747
+        },
+        "cnn_smooth_mean_stats": {
+          "mean": 0.0797,
+          "min": 0.0003,
+          "max": 0.4129,
+          "std": 0.0977
+        },
+        "latency_metrics": {
+          "cnn_latency_ms": {
+            "mean": 4.121,
+            "median": 3.225,
+            "p95": 7.077,
+            "p99": 14.409
+          },
+          "total_frame_latency_ms": {
+            "mean": 12.647,
+            "median": 10.907,
+            "p95": 18.504,
+            "p99": 26.819
+          }
+        }
+      }
+    }
+  },
+  "yawning_sub_activity_statistics": {
+    "before_yawn": {
+      "total_frames": 49,
+      "face_detected_frames": 49,
+      "face_detected_pct": 100.0,
+      "face_missing_frames": 0,
+      "face_missing_pct": 0.0,
+      "both_eyes_visible_frames": 49,
+      "both_eyes_visible_pct": 100.0,
+      "single_eye_visible_frames": 0,
+      "single_eye_visible_pct": 0.0,
+      "no_eyes_visible_frames": 0,
+      "no_eyes_visible_pct": 0.0,
+      "agreement_breakdown": {
+        "AGREE_OPEN": {
+          "count": 43,
+          "pct_of_total": 87.76,
+          "pct_of_face_detected": 87.76
+        },
+        "AGREE_CLOSED": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+          "count": 5,
+          "pct_of_total": 10.2,
+          "pct_of_face_detected": 10.2
+        },
+        "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "UNCERTAIN_CNN": {
+          "count": 1,
+          "pct_of_total": 2.04,
+          "pct_of_face_detected": 2.04
+        },
+        "NO_FACE": {
+          "count": 0,
+          "pct_of_total": 0.0
+        },
+        "PARTIAL_VISIBILITY": {
+          "count": 0,
+          "pct_of_total": 0.0
+        }
+      },
+      "total_disagreements": 5,
+      "disagreement_pct_of_total": 10.2,
+      "disagreement_pct_of_face_detected": 10.2,
+      "ear_mean_stats": {
+        "mean": 0.3104,
+        "min": 0.0701,
+        "max": 0.4432,
+        "std": 0.0828
+      },
+      "cnn_smooth_mean_stats": {
+        "mean": 0.0824,
+        "min": 0.0024,
+        "max": 0.4129,
+        "std": 0.1057
+      },
+      "latency_metrics": {
+        "cnn_latency_ms": {
+          "mean": 3.24,
+          "median": 2.979,
+          "p95": 4.205,
+          "p99": 5.575
+        },
+        "total_frame_latency_ms": {
+          "mean": 10.992,
+          "median": 10.598,
+          "p95": 13.265,
+          "p99": 16.735
+        }
+      }
+    },
+    "during_yawn": {
+      "total_frames": 110,
+      "face_detected_frames": 110,
+      "face_detected_pct": 100.0,
+      "face_missing_frames": 0,
+      "face_missing_pct": 0.0,
+      "both_eyes_visible_frames": 110,
+      "both_eyes_visible_pct": 100.0,
+      "single_eye_visible_frames": 0,
+      "single_eye_visible_pct": 0.0,
+      "no_eyes_visible_frames": 0,
+      "no_eyes_visible_pct": 0.0,
+      "agreement_breakdown": {
+        "AGREE_OPEN": {
+          "count": 94,
+          "pct_of_total": 85.45,
+          "pct_of_face_detected": 85.45
+        },
+        "AGREE_CLOSED": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+          "count": 16,
+          "pct_of_total": 14.55,
+          "pct_of_face_detected": 14.55
+        },
+        "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "UNCERTAIN_CNN": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "NO_FACE": {
+          "count": 0,
+          "pct_of_total": 0.0
+        },
+        "PARTIAL_VISIBILITY": {
+          "count": 0,
+          "pct_of_total": 0.0
+        }
+      },
+      "total_disagreements": 16,
+      "disagreement_pct_of_total": 14.55,
+      "disagreement_pct_of_face_detected": 14.55,
+      "ear_mean_stats": {
+        "mean": 0.333,
+        "min": 0.1131,
+        "max": 0.4536,
+        "std": 0.072
+      },
+      "cnn_smooth_mean_stats": {
+        "mean": 0.0915,
+        "min": 0.0046,
+        "max": 0.3672,
+        "std": 0.0883
+      },
+      "latency_metrics": {
+        "cnn_latency_ms": {
+          "mean": 2.945,
+          "median": 2.893,
+          "p95": 3.287,
+          "p99": 3.384
+        },
+        "total_frame_latency_ms": {
+          "mean": 10.147,
+          "median": 10.061,
+          "p95": 10.834,
+          "p99": 11.489
+        }
+      }
+    },
+    "after_yawn": {
+      "total_frames": 228,
+      "face_detected_frames": 228,
+      "face_detected_pct": 100.0,
+      "face_missing_frames": 0,
+      "face_missing_pct": 0.0,
+      "both_eyes_visible_frames": 228,
+      "both_eyes_visible_pct": 100.0,
+      "single_eye_visible_frames": 0,
+      "single_eye_visible_pct": 0.0,
+      "no_eyes_visible_frames": 0,
+      "no_eyes_visible_pct": 0.0,
+      "agreement_breakdown": {
+        "AGREE_OPEN": {
+          "count": 216,
+          "pct_of_total": 94.74,
+          "pct_of_face_detected": 94.74
+        },
+        "AGREE_CLOSED": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "DISAGREE_EAR_CLOSED_CNN_OPEN": {
+          "count": 12,
+          "pct_of_total": 5.26,
+          "pct_of_face_detected": 5.26
+        },
+        "DISAGREE_EAR_OPEN_CNN_CLOSED": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "UNCERTAIN_CNN": {
+          "count": 0,
+          "pct_of_total": 0.0,
+          "pct_of_face_detected": 0.0
+        },
+        "NO_FACE": {
+          "count": 0,
+          "pct_of_total": 0.0
+        },
+        "PARTIAL_VISIBILITY": {
+          "count": 0,
+          "pct_of_total": 0.0
+        }
+      },
+      "total_disagreements": 12,
+      "disagreement_pct_of_total": 5.26,
+      "disagreement_pct_of_face_detected": 5.26,
+      "ear_mean_stats": {
+        "mean": 0.3402,
+        "min": 0.0289,
+        "max": 0.6264,
+        "std": 0.0731
+      },
+      "cnn_smooth_mean_stats": {
+        "mean": 0.0735,
+        "min": 0.0003,
+        "max": 0.3907,
+        "std": 0.0996
+      },
+      "latency_metrics": {
+        "cnn_latency_ms": {
+          "mean": 4.878,
+          "median": 4.179,
+          "p95": 9.351,
+          "p99": 14.531
+        },
+        "total_frame_latency_ms": {
+          "mean": 14.208,
+          "median": 13.506,
+          "p95": 21.752,
+          "p99": 28.651
+        }
+      }
+    }
+  }
+}

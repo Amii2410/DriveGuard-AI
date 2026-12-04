@@ -1,0 +1,44 @@
+# DriveGuard AI - Master Configuration
+# System & Pipeline Parameters
+
+system:
+  device: "cpu"                  # Default execution device: cpu (or onnxruntime directml)
+  seed: 42
+  log_level: "INFO"
+
+camera:
+  source: 0                      # Default webcam index or path to video file
+  fps: 30                        # Target streaming FPS
+  width: 640                     # Processing frame resolution
+  height: 480
+
+drowsiness:
+  ear_threshold: 0.25            # Eye Aspect Ratio threshold (below this is closed eyes)
+  closed_eyes_consec_frames: 15  # Number of consecutive frames below threshold to trigger alert (~0.5s at 30fps)
+  mar_threshold: 0.60            # Mouth Aspect Ratio threshold (above this is a yawn)
+  yawn_consec_frames: 20         # Number of consecutive frames above threshold to trigger yawn alert (~0.66s at 30fps)
+
+distraction:
+  head_pose:
+    yaw_threshold_deg: 30.0      # Looking left/right beyond 30 degrees
+    pitch_threshold_deg: 25.0    # Looking down (phone) or up beyond 25 degrees
+    consec_frames: 30            # Continuous gaze deviation before triggering alert (1.0s at 30fps)
+
+temporal_engine:
+  perclos:
+    window_sec: 10.0             # Sliding window size for PERCLOS calculation
+    warning_threshold: 0.15      # 15% eye closure in window triggers WARNING
+    high_risk_threshold: 0.30    # 30% eye closure in window triggers HIGH_RISK
+    min_valid_samples: 90        # Minimum face-detected frames (~3s at 30fps) before PERCLOS alerts fire
+  blink_min_duration_sec: 0.08   # Minimum closure duration to count as physiological blink (80ms)
+  blink_max_duration_sec: 0.40   # Maximum closure duration for normal blink (400ms)
+  head_deviation_warning_sec: 0.50 # Gaze deviation duration triggering WARNING
+  face_lost_warning_sec: 1.50    # Missing face duration triggering WARNING
+  face_lost_high_risk_sec: 3.00  # Missing face duration triggering HIGH_RISK
+  max_history_sec: 60.0          # Maximum historical samples retained in memory
+
+paths:
+  weights_dir: "models/weights"
+  data_raw_dir: "data/raw"
+  data_processed_dir: "data/processed"
+

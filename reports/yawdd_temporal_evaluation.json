@@ -1,0 +1,263 @@
+{
+  "timestamp_utc": "2026-10-27T17:02:44.495428+00:00",
+  "disclaimer": "YawDD annotations validate only 'Normal', 'Talking', and 'Yawning' mouth states. YawDD contains no ground-truth for eye closure, blinks, microsleep, or gaze distraction. These results demonstrate rule discrimination on supported mouth actions only.",
+  "config_used": {
+    "ear_threshold": 0.25,
+    "mar_threshold": 0.6,
+    "sustained_closure_sec": 0.5,
+    "yawn_duration_sec": 0.6666666666666666,
+    "head_deviation_high_risk_sec": 1.0
+  },
+  "clip_evaluations": [
+    {
+      "video": "1-FemaleNoGlasses-Normal.avi",
+      "total_frames": 419,
+      "annotated_yawn_frames_count": 0,
+      "detected_yawn_frames_count": 0,
+      "normal_frames": 371,
+      "warning_frames": 43,
+      "high_risk_frames": 5,
+      "total_blinks_detected": 6,
+      "mean_perclos": 0.0928,
+      "transitions_count": 10,
+      "transitions": [
+        {
+          "timestamp": 0.234,
+          "frame_idx": 7,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 0.267,
+          "frame_idx": 8,
+          "from": "WARNING",
+          "to": "HIGH_RISK",
+          "reasons": [
+            "high_perclos"
+          ]
+        },
+        {
+          "timestamp": 0.434,
+          "frame_idx": 13,
+          "from": "HIGH_RISK",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 0.868,
+          "frame_idx": 26,
+          "from": "WARNING",
+          "to": "NORMAL",
+          "reasons": []
+        },
+        {
+          "timestamp": 1.001,
+          "frame_idx": 30,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 1.768,
+          "frame_idx": 53,
+          "from": "WARNING",
+          "to": "NORMAL",
+          "reasons": []
+        },
+        {
+          "timestamp": 4.538,
+          "frame_idx": 136,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "head_deviation_warning"
+          ]
+        },
+        {
+          "timestamp": 4.705,
+          "frame_idx": 141,
+          "from": "WARNING",
+          "to": "NORMAL",
+          "reasons": []
+        },
+        {
+          "timestamp": 5.239,
+          "frame_idx": 157,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "head_deviation_warning"
+          ]
+        },
+        {
+          "timestamp": 5.272,
+          "frame_idx": 158,
+          "from": "WARNING",
+          "to": "NORMAL",
+          "reasons": []
+        }
+      ],
+      "yawn_metrics": {
+        "true_positive_frames": 0,
+        "false_positive_frames": 0,
+        "false_negative_frames": 0
+      }
+    },
+    {
+      "video": "1-FemaleNoGlasses-Talking.avi",
+      "total_frames": 560,
+      "annotated_yawn_frames_count": 0,
+      "detected_yawn_frames_count": 0,
+      "normal_frames": 199,
+      "warning_frames": 328,
+      "high_risk_frames": 33,
+      "total_blinks_detected": 10,
+      "mean_perclos": 0.1536,
+      "transitions_count": 8,
+      "transitions": [
+        {
+          "timestamp": 1.935,
+          "frame_idx": 58,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 3.136,
+          "frame_idx": 94,
+          "from": "WARNING",
+          "to": "HIGH_RISK",
+          "reasons": [
+            "prolonged_head_deviation"
+          ]
+        },
+        {
+          "timestamp": 4.071,
+          "frame_idx": 122,
+          "from": "HIGH_RISK",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 4.304,
+          "frame_idx": 129,
+          "from": "WARNING",
+          "to": "HIGH_RISK",
+          "reasons": [
+            "sustained_eye_closure",
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 4.371,
+          "frame_idx": 131,
+          "from": "HIGH_RISK",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 13.881,
+          "frame_idx": 416,
+          "from": "WARNING",
+          "to": "NORMAL",
+          "reasons": []
+        },
+        {
+          "timestamp": 16.416,
+          "frame_idx": 492,
+          "from": "NORMAL",
+          "to": "HIGH_RISK",
+          "reasons": [
+            "sustained_eye_closure"
+          ]
+        },
+        {
+          "timestamp": 16.517,
+          "frame_idx": 495,
+          "from": "HIGH_RISK",
+          "to": "NORMAL",
+          "reasons": []
+        }
+      ],
+      "yawn_metrics": {
+        "true_positive_frames": 0,
+        "false_positive_frames": 0,
+        "false_negative_frames": 0
+      }
+    },
+    {
+      "video": "1-FemaleNoGlasses-Yawning.avi",
+      "total_frames": 387,
+      "annotated_yawn_frames_count": 110,
+      "detected_yawn_frames_count": 74,
+      "normal_frames": 258,
+      "warning_frames": 83,
+      "high_risk_frames": 46,
+      "total_blinks_detected": 3,
+      "mean_perclos": 0.1125,
+      "transitions_count": 5,
+      "transitions": [
+        {
+          "timestamp": 1.001,
+          "frame_idx": 30,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "elevated_perclos"
+          ]
+        },
+        {
+          "timestamp": 1.335,
+          "frame_idx": 40,
+          "from": "WARNING",
+          "to": "NORMAL",
+          "reasons": []
+        },
+        {
+          "timestamp": 2.436,
+          "frame_idx": 73,
+          "from": "NORMAL",
+          "to": "WARNING",
+          "reasons": [
+            "yawning"
+          ]
+        },
+        {
+          "timestamp": 4.872,
+          "frame_idx": 146,
+          "from": "WARNING",
+          "to": "HIGH_RISK",
+          "reasons": [
+            "yawning",
+            "prolonged_head_deviation"
+          ]
+        },
+        {
+          "timestamp": 6.406,
+          "frame_idx": 192,
+          "from": "HIGH_RISK",
+          "to": "NORMAL",
+          "reasons": []
+        }
+      ],
+      "yawn_metrics": {
+        "true_positive_frames": 74,
+        "false_positive_frames": 0,
+        "false_negative_frames": 36
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# DriveGuard AI — Eye-State CNN Training Configuration
+# Tailored for CPU-optimized training under ₹0 budget and Windows runtime constraints
+
+model:
+  architecture: "drive_eye_net"  # Options: drive_eye_net, mobile_eye_net
+  input_shape: [3, 36, 60]       # (Channels, Height, Width) RGB
+  dropout: 0.3
+  num_classes: 1                 # 1 for binary classification with raw logits
+
+dataset:
+  data_dir: "data/raw/rt_bene"
+  batch_size: 64                 # CPU cache-optimized batch size
+  num_workers: 2                 # Multi-worker prefetching (verified 342 img/sec in smoke test)
+  augment_train: true            # Random horizontal flips, slight brightness/contrast
+  seed: 42
+
+training:
+  device: "cpu"                  # CPU target
+  torch_threads: 4               # Multi-threaded OpenMP execution on 12-thread AMD Zen 3
+  epochs: 5                      # Robust convergence experiment
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  optimizer: "adamw"             # AdamW optimizer with decoupled weight decay
+  scheduler: "cosine"            # Cosine annealing learning rate schedule
+  loss_type: "weighted_bce"      # Options: weighted_bce, focal, bce
+  pos_weight: 25.30              # N_open / N_closed ratio (144,892 / 5,726)
+  focal_gamma: 2.0               # Used if loss_type is focal
+  focal_alpha: 0.75              # Used if loss_type is focal
+  grad_clip_max_norm: 5.0
+
+evaluation:
+  decision_threshold: 0.5        # Default operating threshold (can be tuned via ROC curve)
+  monitor_metric: "pr_auc"       # Primary checkpoint selection metric (PR-AUC for imbalanced data)
+  checkpoint_dir: "checkpoints/eye_state"
+  history_output: "reports/training_history.json"
+

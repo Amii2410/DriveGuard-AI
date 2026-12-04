@@ -1,0 +1,93 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# Datasets and Media
+data/raw/
+data/processed/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.zip
+*.tar.gz
+
+# Model Checkpoints and Weights
+checkpoints/
+models/weights/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+
+# Logs, Metrics, and Profiling
+logs/
+*.log
+runs/
+wandb/
+
+# Reports: exclude redundant milestone, hardware, environment, checklist & extraction files locally
+reports/*
+!reports/rt_bene_model_evaluation.md
+!reports/eye_state_training_curves.png
+!reports/training_history.json
+!reports/yawdd_temporal_evaluation.json
+!reports/yawdd_temporal_evaluation.md
+!reports/milestone_8_yawdd_disagreement_summary.json
+!reports/milestone_8_yawdd_disagreement_audit.md
+
+# IDE and OS files
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+
+# Testing and Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+coverage/
+
+# SQLite Databases & Session History
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Frontend Node Modules & Production Builds
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+.vite/
+frontend/.vite/
+
+# Temporary, Cache & Scratch Files
+scratch/
+tmp/
+*.tmp
+*.swp
+*~
+
+# Secrets and Environment Variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key

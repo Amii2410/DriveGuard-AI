@@ -1,0 +1,126 @@
+# ==============================================================================
+# DriveGuard AI — Dataset Specification & Validation Schema
+# ==============================================================================
+
+version: "1.0.0"
+
+# Supported media and annotation formats
+formats:
+  video:
+    - ".avi"
+    - ".mp4"
+    - ".mov"
+    - ".mkv"
+  annotation:
+    - ".csv"
+    - ".txt"
+    - ".json"
+  image:
+    - ".png"
+    - ".jpg"
+    - ".jpeg"
+
+# Master Taxonomy for Driver State Detection
+taxonomy:
+  drowsiness:
+    classes:
+      0: "normal_alert"
+      1: "drowsy_microsleep"    # Extended eye closure / slow blink
+      2: "yawning"              # Excessive vertical mouth opening
+  eye_state:
+    classes:
+      0: "closed"
+      1: "open"
+  distraction:
+    classes:
+      0: "safe_driving"
+      1: "phone_use_right"
+      2: "phone_use_left"
+      3: "looking_away"         # Sustained yaw or pitch gaze deviation
+      4: "operating_dashboard"
+      5: "reaching_behind"
+
+# Configurable Validation Rules
+validation_rules:
+  default:
+    min_fps: 10.0               # Minimum acceptable capture FPS (does not reject low-fps unless configured)
+    min_width: 320
+    min_height: 240
+    max_duration_seconds: 7200  # 2 hours per clip
+    check_full_decode: false    # Fast metadata inspection by default
+    strict_timestamp_check: true
+    timestamp_tolerance_seconds: 0.1
+
+  yawdd:
+    min_fps: 25.0
+    min_width: 640
+    min_height: 480
+    allowed_video_extensions: [".avi"]
+    allowed_annotation_extensions: [".txt"]
+    label_mapping:
+      "Normal": "normal_alert"
+      "Talking": "normal_alert"
+      "Yawning": "yawning"
+
+  nthu_ddd:
+    min_fps: 15.0
+    min_width: 640
+    min_height: 480
+    allowed_video_extensions: [".avi", ".mp4"]
+    allowed_annotation_extensions: [".txt"]
+    label_mapping:
+      "normal": "normal_alert"
+      "slowBlink": "drowsy_microsleep"
+      "yawning": "yawning"
+      "nodding": "drowsy_microsleep"
+
+  mrl_eye:
+    allowed_image_extensions: [".png"]
+    filename_components: 8
+    expected_subjects: 37
+    min_width: 24
+    min_height: 24
+    label_mapping:
+      "0": "closed"
+      "1": "open"
+    attribute_indices:
+      subject_id: 0
+      image_id: 1
+      gender: 2
+      glasses: 3
+      eye_state: 4
+      reflections: 5
+      lighting: 6
+      sensor_id: 7
+    attribute_domains:
+      gender: [0, 1]
+      glasses: [0, 1]
+      eye_state: [0, 1]
+      reflections: [0, 1, 2]
+      lighting: [0, 1]
+      sensor_id: ["01", "02", "03"]
+    default_splits:
+      train_subjects: ["s0001", "s0002", "s0003", "s0004", "s0005", "s0006", "s0007", "s0008", "s0009", "s0010", "s0011", "s0012", "s0013", "s0014", "s0015", "s0016", "s0017", "s0018", "s0019", "s0020", "s0021", "s0022", "s0023", "s0024", "s0025", "s0026"]
+      val_subjects: ["s0027", "s0028", "s0029", "s0030", "s0031"]
+      test_subjects: ["s0032", "s0033", "s0034", "s0035", "s0036", "s0037"]
+
+  rt_bene:
+    allowed_image_extensions: [".png"]
+    expected_subjects: 17
+    min_width: 30
+    min_height: 20
+    nominal_width: 60
+    nominal_height: 36
+    label_mapping:
+      "0.0": "open"
+      "1.0": "closed"
+      "0.5": "uncertain"
+    default_splits:
+      training_subjects: ["s001", "s002", "s003", "s004", "s005", "s007", "s008", "s009", "s010", "s012", "s013", "s014"]
+      validation_subjects: ["s000", "s011", "s015", "s016"]
+      discarded_subjects: ["s006"]
+      folds:
+        0: ["s001", "s002", "s008", "s010"]
+        1: ["s003", "s004", "s007", "s009"]
+        2: ["s005", "s012", "s013", "s014"]
+        3: ["s000", "s011", "s015", "s016"]
