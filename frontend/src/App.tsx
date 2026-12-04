@@ -28,7 +28,7 @@ function clipLabel(source: string | number) {
 }
 function demoUrl(source: string | number) {
   const stem = ({ 'Normal Clip': 'normal', 'Yawning Clip': 'yawning', 'Talking Clip': 'talking' } as Record<string, string>)[clipLabel(source)];
-  return bundledClips[`./assets/demos/${stem}.mp4`] ?? localDemoUrls[stem];
+  return localDemoUrls[stem] ?? bundledClips[`./assets/demos/${stem}.mp4`] ?? bundledClips[`./assets/demos/synthetic-${stem}.mp4`];
 }
 
 const SETTINGS_STORAGE_KEY = 'driveguard_browser_settings_v1';
@@ -197,7 +197,7 @@ export const App: React.FC = () => {
         } else {
           const url = demoUrl(source);
           if (url) {
-            await browserVision.startBrowserSession({ label: clipLabel(source) + ' · Demo video', media: url });
+            await browserVision.startBrowserSession({ label: clipLabel(source) + (url.includes('synthetic-') ? ' · Synthetic demo' : ' · Demo video'), media: url });
           } else {
             pendingClipRef.current = source;
             filePickerRef.current?.click();

@@ -547,7 +547,7 @@ const CameraViewportInner: React.FC<CameraViewportProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        {isBrowserMode && !src.isWebcam ? 'Real video analysis · private on-device' : src.description}
+                        {isBrowserMode && !src.isWebcam ? 'Video analysis · private on-device' : src.description}
                       </p>
                     </button>
                   );
